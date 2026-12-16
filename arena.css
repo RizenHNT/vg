@@ -1,0 +1,486 @@
+/* Wide playmat with a compact, single-column version for phones. */
+.vg-app {
+    --digits: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+    --tint: var(--skin-accent);
+    --ink: #eaf4ff;
+    --muted: #9eb2d2;
+    --rim: color-mix(in srgb, var(--skin-line) 76%, #789de0 24%);
+    --surface: color-mix(in srgb, var(--skin-panel) 92%, transparent);
+    --key: color-mix(in srgb, var(--skin-panel) 87%, #729bdb);
+    --size: 1060px;
+    --rail: 0px;
+    --dock: 0px;
+    color: var(--ink);
+    background: #040819;
+    overflow-x: clip;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    -webkit-tap-highlight-color: transparent;
+}
+.vg-app[data-skin=circuit] {
+    --skin-panel: #0b1730;
+    --skin-line: #223c65;
+    --skin-accent: #5de4ff;
+    --skin-light: #b8f4ff;
+    --skin-radius: 13px;
+    background: radial-gradient(ellipse at -8% 2%, #0a3d70 0, transparent 41%),
+        radial-gradient(ellipse at 103% 88%, #1a2669 0, transparent 43%), #040819;
+}
+.vg-app::before {
+    width: 100%;
+    opacity: .94;
+    background-size: 100% 100%,cover;
+    background-position: center 39%;
+    filter: none;
+    box-shadow: none;
+    background-image: linear-gradient(#04091db0, #02091a61 30%, #020716a1), var(--scene-art);
+}
+.vg-app[data-skin=circuit]::before {
+    background-image: linear-gradient(132deg, transparent 12%, #2267bf22 17%, transparent 36% 73%, #3464d01c 87%, transparent 92%),
+        radial-gradient(ellipse at 38% 22%, #16468773, transparent 57%);
+}
+.arena-art { position:fixed; z-index:-1; inset:0; width:100%; height:100%; pointer-events:none; }
+.vg-app:not([data-skin=circuit]) .arena-art { opacity:.23 }
+.vg-app button { touch-action:manipulation; }
+.vg-app :is(button,summary,input,[tabindex]):focus-visible { outline:2px solid var(--tint); outline-offset:2px }
+.vg-app button:disabled { cursor:default }
+.vg-app button:not(:disabled):active { transition-duration:0s; filter:brightness(1.35) }
+.vg-app .arena-header {
+    position:sticky; top:0; z-index:46; display:flex; align-items:center; justify-content:space-between;
+    min-height: calc(68px + env(safe-area-inset-top));
+    padding:env(safe-area-inset-top) max(16px, calc((100% - var(--size)) / 2)) 0;
+    background:color-mix(in srgb,var(--skin-panel) 42%,#030715e8);
+    border-bottom:1px solid color-mix(in srgb,var(--rim) 75%,transparent);
+    box-shadow:0 8px 20px #0206142b; backdrop-filter:blur(16px);
+}
+.arena-header .brand-title, .arena-header .header-actions, .arena-header .history-group,
+.arena-header .header-actions button, .field-commands button, .table-tools button {
+    display:flex; align-items:center; justify-content:center; gap:7px;
+}
+.arena-header .brand-title { font:800 27px/1 var(--digits); letter-spacing:.045em; text-transform:uppercase; color:white }
+.arena-crest { width:47px; color:var(--tint); filter:drop-shadow(0 0 8px color-mix(in srgb, var(--tint) 32%,transparent)) }
+.arena-header .header-actions { gap:16px }
+.arena-header .header-actions button, .table-tools button, .field-commands button {
+    min-height:42px; color:#d3e0fa; font-size:13px; font-weight:600; line-height:1.3;
+}
+.vg-app .edge-handle { position:static; flex-direction:row; width:auto; padding:0; border-radius:7px; border:none; background:none; z-index:auto }
+.vg-app .edge-handle>span { writing-mode:horizontal-tb }
+.arena-header .header-actions .edge-right { padding:0 10px }
+.arena-header .history-group { gap:2px; padding-inline:14px; border-inline:1px solid var(--skin-line) }
+.history-group button { min-width:42px; padding:0 10px; border-radius:6px }
+.history-group button:disabled { opacity:.47 }
+.history-group svg { width:19px }
+.arena-header .header-actions .attack-count-button { background:transparent; padding:0 6px; color:#aec4e4 }
+.attack-count-button svg { color:#ff9568 }
+.attack-count-button b { min-width:1ch; font:800 24px/1 var(--digits); color:#fff }
+.arena-header .attack-adjust { width:160px; background:var(--skin-panel); border-color:var(--rim) }
+.arena-header .attack-adjust button { background:var(--key) }
+.arena-header button[aria-expanded=true] { color:var(--tint) }
+.vg-app .battle-main {
+    width:min(var(--size),calc(100% - 32px - var(--rail) - var(--dock)));
+    max-width:none; margin:clamp(16px,3.2vh,38px) auto 0; transform:translateX(calc((var(--rail) - var(--dock))/2));
+    display:grid; grid-template-columns:minmax(0,1.73fr) minmax(302px,1fr);
+    grid-template-rows:auto auto 1fr auto;
+    grid-template-areas:"actions sidebar" "guard sidebar" "field sidebar" "tools sidebar";
+    padding:0; gap:0 22px; align-items:start;
+}
+.vg-app.turn-open { --rail:140px }
+.vg-app.tools-open { --dock:318px }
+.vg-app .turn-panel {
+    left:max(8px, calc((100% - var(--size) - var(--rail) - var(--dock))/2 + 8px));
+    top:calc(85px + env(safe-area-inset-top)); width:124px; border-color:var(--rim);
+    background:var(--skin-panel); border-radius:var(--skin-radius); max-height:calc(100dvh - 102px - env(safe-area-inset-top));
+}
+@media(min-width:1040px) {
+    .vg-app .tools-panel { width:302px; max-width:302px; left:auto; right:max(8px, calc((100% - var(--size) - var(--dock) - var(--rail))/2 + 8px)); top:85px; border-color:var(--rim) }
+    .vg-app .header-settings { display:none }
+}
+.vg-app .field-section, .field-commands, #guard-circle-area, .match-side, .table-tools { min-width:0 }
+.field-commands {
+    grid-area:actions; display:flex; gap:6px; padding:7px;
+    border:1px solid var(--rim); border-radius:var(--skin-radius) var(--skin-radius) 0 0;
+    background:var(--surface); border-bottom-color:var(--skin-line);
+}
+.vg-app .field-commands button {
+    flex:1 1 auto; padding:0 7px; border-radius:7px; white-space:nowrap;
+    background:transparent; min-width:0; min-height:43px; gap:5px;
+}
+.field-commands button:disabled, .guard-details:disabled, .arena-section-head button:disabled { opacity:.46 }
+.vg-app .field-commands .edge-left { color:var(--tint); background:var(--key) }
+.vg-app .field-commands .quick-ride { color:#b4cfff; font-size:14px }
+.field-commands .quick-front { color:#e3bdff }
+.field-commands .next-turn svg { color:#63d7ff }
+.vg-app .field-commands .guard-toggle { color:#8df9cc; background:#12535355 }
+.vg-app .field-commands button[aria-expanded=true] { background:var(--tint); color:#02152b }
+.field-commands button[aria-expanded=true] svg:last-child { transform:rotate(180deg) }
+#guard-circle-area { grid-area:guard; background:var(--surface); border-inline:1px solid var(--rim) }
+.vg-app .guard-circle-row { gap:0; grid-template-rows:auto auto; grid-template-columns:1fr min(43%,156px) 1fr; min-height:0; padding:5px 0; color:#9afbd5; font-size:13px }
+.vg-app .guard-circle { grid-row:1 }
+.guard-details { display:flex; align-items:center; gap:4px; justify-content:center; min-height:42px }
+.vg-app .guard-reservations { grid-column:1/-1; grid-row:2; flex-wrap:wrap }
+.vg-app .field-section {
+    grid-area:field; border:1px solid var(--rim); border-top:0;
+    background:linear-gradient(170deg,#071229a6,#060f24bb),var(--surface);
+    border-radius:0 0 var(--skin-radius) var(--skin-radius); padding:19px 18px 15px;
+    box-shadow:0 15px 45px #0003;
+}
+.vg-app[data-skin=circuit] .field-section {
+    background:radial-gradient(ellipse 42% 55% at 50% 16%,#1173b544 0,transparent 82%),
+        radial-gradient(ellipse 92% 80% at 50% 46%,#0c245597,#06132ee0 73%,#080f24f5),
+        repeating-linear-gradient(60deg, #419aff1c 0 1px, transparent 1px 36px),
+        repeating-linear-gradient(-60deg, #419aff1c 0 1px, transparent 1px 36px);
+}
+.vg-app:not([data-skin=circuit]) .field-section { background:linear-gradient(180deg,#08091860,#050c1bba),var(--scene-art) center/cover }
+.vg-app:not([data-skin=circuit]) .field-section::before { content:none }
+.field-section::after {
+    content:''; pointer-events:none; position:absolute; inset:0 12% auto; height:1px;
+    background:linear-gradient(90deg, transparent,var(--tint),transparent); box-shadow:0 1px 16px var(--tint);
+}
+.vg-app .battle-board, .vg-app.turn-open .battle-board { --row:150px; grid-template-rows:var(--row) var(--row) auto; gap:10px 16px; min-width:0 }
+.vg-app .battle-board.has-back-attack, .vg-app.turn-open .battle-board.has-back-attack { grid-template-rows:var(--row) auto var(--row) auto }
+.vg-app .unit-slot, .vg-app.turn-open .unit-slot {
+    height:var(--row); grid-template-rows:30px 1fr 19px 36px; border:2px solid transparent; border-radius:12px;
+    overflow:visible;
+}
+.vg-app .unit-slot .unit-circle {
+    top:38%; width:min(95%,145px); max-width:none; transform:translate(-50%,-50%);
+    mask-image:radial-gradient(ellipse 46% 19% at 50% 50%,transparent 64%,#000 100%);
+}
+.vg-app .unit-slot:not(.rainbow-glow):not([data-selection=true]):not([data-rested=true]) .unit-circle {
+    opacity:.95; filter:drop-shadow(0 0 4px #fcb65145);
+}
+.vg-app .unit-slot:not(.rainbow-glow):not([data-selection=true]):not([data-rested=true]) .circle-vanguard {
+    opacity:1; filter:drop-shadow(0 0 4px var(--tint));
+}
+.vg-app .unit-slot .unit-circle::after {
+    display:block; content:''; position:absolute; inset:8%; border-radius:50%; background:none;
+    border:1px solid color-mix(in srgb, var(--ring-ink) 68%, transparent);
+    box-shadow:inset 0 0 13px color-mix(in srgb,var(--ring-ink) 24%,transparent);
+    mix-blend-mode:normal;
+}
+.vg-app .unit-slot:not([data-rested=true]) .circle-vanguard::after { border-width:2px; box-shadow:0 0 15px #30d9ff66, inset 0 0 20px #15b5ff80 }
+.vg-app .unit-slot[data-empty=true][data-value="0"]:not([data-selection=true]):not([data-rested=true]) .unit-circle {
+    mask-image:radial-gradient(circle closest-side,transparent 58%,#000 69%); opacity:.85;
+    filter:none; --ring-source:url('/field-circuit-blue.svg'); --ring-ink:var(--tint);
+}
+.vg-app .unit-slot[data-empty=true] .circle-art { opacity:.7 }
+.vg-app .unit-slot[data-empty=true] .unit-circle::after { border:1px dashed var(--tint); box-shadow:inset 0 0 18px #27b8ff26 }
+.vg-app .unit-slot[data-empty=true] :is(.slot-abilities,.slot-actions,.unit-power,.slot-critical) { display:none }
+.vg-app .unit-slot[data-empty=true] .slot-topline { position:absolute; inset:0; display:grid; grid-template-columns:1fr; place-items:center; padding:0 }
+.vg-app .unit-slot[data-empty=true] .unit-circle { top:50% }
+.vg-app .unit-slot[data-empty=true] .slot-grade {
+    display:flex; flex-direction:column; gap:1px; width:min(100%,96px); height:80px; color:#b4d9fd;
+    font:600 12px/1.4 system-ui,sans-serif; letter-spacing:.09em; text-transform:uppercase; border-radius:50%;
+    background:transparent; border:none;
+}
+.vg-app .unit-slot[data-empty=false] .slot-grade {
+    gap:2px; width:auto; min-width:35px; min-height:30px; padding:0 5px; font-size:18px; color:#f6faff; border:1px solid var(--rim); background:#07132af0;
+}
+.vg-app .unit-slot[data-empty=false] .slot-grade::before { content:'G'; font:600 13px/1 var(--digits); color:var(--muted) }
+.vg-app .slot-abilities .official-symbol { width:24px; height:24px }
+.vg-app .slot-abilities .slot-symbol-button { width:32px; height:31px }
+.vg-app .slot-symbol-button.is-supporting { box-shadow:inset 0 0 0 1px #6bf8b8; background:#17774e99 }
+.vg-app[data-skin=circuit] .unit-power.text-blue-400 { color:#effcff }
+.vg-app[data-skin=circuit] .unit-power.text-yellow-400 { color:#ffe2a0 }
+.vg-app .slot-actions { background:none; box-shadow:none; max-width:166px; width:100%; margin:auto }
+.vg-app .slot-actions button { min-height:36px }
+.vg-app .slot-actions button:not(:disabled) .official-symbol { filter:none }
+.vg-app .slot-actions button:disabled { opacity:.3 }
+.vg-app .slot-actions .text-red-500 { color:#ff9d99 }
+.slot-critical .v-label { color:var(--skin-light); font:600 11px/1 var(--digits); letter-spacing:.17em }
+.vg-app .slot-shield { z-index:10; top:32px; background:#042f2be8; color:#9efbc2 }
+.vg-app .slot-critical { padding-bottom:6px }
+.vg-app .attack-lane { padding-top:4px; border-top:1px solid var(--rim) }
+.vg-app .column-total { width:100%; min-height:53px; border-radius:6px; gap:0 }
+.vg-app .column-total-label { display:flex; align-items:center; gap:6px; font-size:12px; color:#b8c9e1 }
+.vg-app .column-total:not([data-rested=true]) .power-value { color:var(--skin-light) }
+.vg-app .column-total:not([data-rested=true]) .text-green-400 .power-value { color:#81fbbe }
+.vg-app .column-total:disabled { opacity:.65 }
+.vg-app .battle-board .column-attack {
+    display:flex; align-items:center; justify-content:center; gap:7px; font-weight:700; font-size:14px; min-height:44px; line-height:1.2;
+}
+.vg-app .column-attack:disabled { background:#121f35a8; border:1px solid #223554; color:#879bb8; opacity:.68 }
+.vg-app[data-skin=circuit] .battle-board .column-attack:not(:disabled) {
+    background:linear-gradient(120deg, #1466d9, #1687f3 35%, #1d78e6 80%,#105bc4);
+    border:1px solid #63caff; color:white; position:relative; overflow:hidden;
+    box-shadow:inset 0 1px 0 #a5f8ff70,inset 0 -3px 12px #0841ab82,0 2px 18px #0075ff40;
+    text-shadow:0 1px 2px #052d76;
+}
+.vg-app[data-skin=circuit] .column-attack:not(:disabled)::after {
+    content:''; position:absolute; inset:0 0 0 auto; width:22%; transform:skew(-24deg);
+    background:repeating-linear-gradient(90deg,transparent 0 4px,#92e7ff54 4px 7px);
+    mask-image:linear-gradient(90deg,transparent,#000); pointer-events:none;
+}
+
+/* Five trigger choices remain reachable in attack and guard mode. */
+.trigger-rail { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; margin-top:18px }
+.trigger-rail .trigger-button {
+    grid-column:auto; grid-row:auto; flex-direction:column; gap:3px; width:100%; height:74px; min-height:44px;
+    background:linear-gradient(180deg, color-mix(in srgb, var(--gem) 15%, #061028),#091329);
+    border:1px solid color-mix(in srgb,var(--gem) 40%,#0a1531); color:var(--gem);
+    border-radius:8px; font-size:12px; font-weight:600; line-height:1.2;
+}
+.trigger-rail .trigger-symbol { width:36px; height:36px; filter:drop-shadow(0 0 6px color-mix(in srgb, var(--gem) 32%,transparent)) }
+.trigger-rail .trigger-critical { --gem:#ffda75 }
+.trigger-rail .trigger-draw { --gem:#ff9098 }
+.trigger-rail .trigger-front { --gem:#ff95dc }
+.trigger-rail .trigger-heal { --gem:#80ffc1 }
+.trigger-rail .trigger-over { --gem:#b9bcff; background:linear-gradient(135deg,#254672,#2e194b 56%,#122245) }
+.trigger-rail button[aria-pressed=true] { border-color:var(--gem); box-shadow:0 0 10px color-mix(in srgb, var(--gem) 50%,transparent) }
+.vg-app .field-section :is(.trigger-choice,.support-choice) {
+    position:sticky; z-index:15; top:calc(65px + env(safe-area-inset-top)); grid-column:auto; grid-row:auto;
+    display:flex; align-items:center; justify-content:center; gap:15px; padding:3px 8px; margin-bottom:8px;
+    background:#14294a; color:#eaf4ff; border:1px solid #57cffa; border-radius:8px; font-size:14px;
+}
+.vg-app .field-section :is(.trigger-choice,.support-choice) button { min-width:36px; min-height:36px; display:grid; place-items:center }
+.field-section:has(.trigger-choice) .unit-slot:not([data-trigger-stage]) { opacity:.4 }
+.match-side { grid-area:sidebar; display:flex; flex-direction:column; gap:12px }
+.vg-app[data-skin] .match-side>section {
+    position:relative; padding:14px 16px; border:1px solid var(--rim); border-radius:var(--skin-radius);
+    background:linear-gradient(120deg,#819ffe08,transparent 65%),var(--surface); box-shadow:0 7px 25px #0002;
+}
+.match-side .arena-section-head,.match-side .match-panel-heading,.match-side .energy-section>div:first-child {
+    display:flex; align-items:center; gap:8px; padding:0; min-height:28px; border:none; margin-bottom:9px;
+}
+.match-side h2 { display:flex; align-items:center; gap:7px; color:var(--ink); font-size:14px; font-weight:650; line-height:1.3; margin-right:auto; letter-spacing:.02em }
+.match-side h2 svg { width:17px; height:17px; color:var(--tint) }
+.energy-section .text-shadow-neon { color:var(--tint); font-size:26px }
+.energy-section .text-shadow-neon small { color:var(--muted); font-weight:600; font-size:16px }
+.energy-scale { display:grid; grid-template-columns:repeat(11,minmax(0,1fr)); margin-bottom:9px; gap:2px }
+.energy-scale .energy-node {
+    display:flex; align-items:center; justify-content:center; padding:0; max-width:none; height:32px; font:600 16px var(--digits);
+    background:var(--key); border:1px solid transparent; border-radius:4px; color:#a8beda;
+}
+.energy-scale .energy-node::before { content:none }
+.energy-scale .energy-node[data-energy-state=filled] { color:var(--skin-light); background:color-mix(in srgb,var(--tint) 22%,var(--skin-panel)); border-bottom-color:var(--tint) }
+.energy-scale .energy-node[data-energy-state=current] { color:#061327; background:var(--tint); box-shadow:0 0 14px color-mix(in srgb,var(--tint) 35%,transparent) }
+.vg-app .match-side .energy-section .energy-actions { gap:5px }
+.vg-app[data-skin] .match-side .energy-actions button,.power-picks button {
+    background:var(--key); color:#d6e5f9; border:1px solid var(--rim); font-size:13px; font-weight:600; border-radius:6px; min-height:40px;
+}
+.vg-app[data-skin] .match-side .energy-actions button:nth-child(3) { color:var(--tint); font-size:11px; border-color:color-mix(in srgb,var(--tint) 60%, transparent) }
+.vg-app[data-skin] .match-side .energy-actions button:last-child { color:#f7a5ad; background:#351f30; border-color:#5f3349; font-size:11px }
+.match-side .match-turn { color:var(--muted); font-size:12px }
+.match-side .match-panel-heading>output { font-size:24px; color:var(--ink); font-variant-numeric:tabular-nums }
+.vg-app[data-skin] .match-side .match-counter {
+    grid-template-columns:minmax(0,1fr) 32px minmax(19px,auto) 32px; padding:4px;
+    border-color:var(--skin-line); background:#02091b70; min-width:0;
+}
+.match-side .match-counter span { font-size:12px; color:#ffa8ac; padding-left:4px; font-weight:600 }
+.match-side .match-counter:nth-child(2) span { color:#c9afff }
+.match-side .match-counter button { min-height:36px; color:var(--ink); background:var(--key); font-size:18px }
+.match-side .match-counter output { font-weight:800; font-size:22px; color:var(--ink) }
+.vg-app[data-skin] .match-side .match-actions button { min-height:40px; color:var(--skin-light); background:var(--key); border-color:var(--rim); font-size:12px }
+.vg-app[data-skin] .match-side .match-actions .match-reset-button { color:#f6afb9; border-color:#55384b; background:#2b1b2a80 }
+.match-side .match-log summary { min-height:31px; font-size:12px; color:var(--muted) }
+.match-side .match-log summary span { color:var(--skin-light) }
+.arena-section-head button { display:flex; gap:4px; align-items:center; justify-content:center; font-size:12px; color:#88efcb; min-height:34px }
+.quick-guard h2 svg { color:#8cf3c7 }
+.incoming { display:flex; align-items:center; border-radius:7px; border:1px solid var(--rim); background:#050f228c; min-height:44px }
+.incoming:focus-within { border-color:var(--tint) }
+.incoming label { display:flex; align-items:center; padding-left:11px; gap:7px; font-size:12px; color:var(--muted) }
+.incoming label svg { color:#fda984 }
+.incoming input { min-width:0; width:0; flex:1; color:#fff; background:transparent; text-align:right; font:600 22px/1 var(--digits); font-variant-numeric:tabular-nums }
+.vg-app .incoming input:focus-visible { outline:none }
+.incoming button { width:35px; height:40px; color:var(--muted); display:grid; place-items:center }
+.incoming button:disabled { visibility:hidden }
+.power-picks { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:5px; margin-top:7px }
+.power-picks button { min-height:37px; font:600 17px var(--digits) }
+.power-picks button[aria-pressed=true] { color:var(--tint); border-color:var(--tint) }
+.forecast-base { margin:12px 0 9px; display:flex; gap:6px; align-items:center; font-size:12px; color:#97e8c5 }
+.forecast-base b { margin-left:auto; font:600 20px var(--digits) }
+.forecast-title { font-size:12px; color:#cedcf2; padding:10px 0 5px; border-top:1px solid var(--skin-line) }
+.forecast-values { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center; color:#a5b8d4; font-size:11px }
+.forecast-values>div { min-width:0; padding:4px 0; background:#030b1e60; border-right:1px solid var(--skin-line) }
+.forecast-values>div:last-child { border-right:0 }
+.forecast-values output { display:flex; gap:2px; align-items:center; justify-content:center; color:#ffcf8a; min-height:25px; font:600 20px/1 var(--digits); overflow-wrap:anywhere }
+.forecast-values [data-safe=true] output { font:600 12px/1.2 system-ui,sans-serif; color:#8affb6 }
+.forecast p { margin:8px 0 0; color:var(--muted); font-size:11px; line-height:1.5 }
+.table-tools { grid-area:tools; display:flex; justify-content:space-between; gap:6px; flex-wrap:wrap; margin-top:5px; padding:0 6px }
+.table-tools button { min-height:40px; font-weight:500; font-size:12px; color:#b4c9e9 }
+.table-tools button[aria-pressed=true] { color:var(--tint) }
+.table-tools i { display:inline-block; padding:3px; width:30px; background:#27395a; border-radius:15px }
+.table-tools i::after { content:''; display:block; border-radius:50%; width:12px; height:12px; background:currentColor }
+.table-tools [aria-pressed=true] i::after { margin-left:auto }
+.table-tools small { width:100%; color:#ffd290 }
+.vg-app .unit-drawer { width:min(100%,500px); margin:auto; border:1px solid var(--rim); background:var(--skin-panel); border-radius:18px 18px 0 0 }
+.vg-app .unit-drawer .drawer-heading { background:var(--skin-panel) }
+.vg-app .ot-button-style[aria-pressed=true] { color:#fff; text-shadow:0 1px 4px #030616; box-shadow:none; background:linear-gradient(115deg,#1a6484,#6a277a,#883a58,#1a6484); background-size:200% 100%; border:1px solid #e5b8ff }
+.vg-app .arena-modal { z-index:110; background:#03091afa; display:grid; place-items:center }
+.field-guide { width:min(435px,100%); background:var(--skin-panel); border:1px solid var(--rim); border-radius:14px; padding:18px; max-height:90dvh; overflow:auto }
+.field-guide h2 { display:flex; gap:8px; align-items:center; color:var(--tint); font-weight:bold }
+.field-guide li { display:flex; gap:14px; padding:12px 0; font-size:14px; line-height:1.7; border-bottom:1px solid var(--rim) }
+.field-guide li:last-child { border-bottom:none }
+.field-guide li b { font:800 21px var(--digits); color:var(--tint) }
+.strike-view { position:absolute; inset:0; display:grid; place-items:center; background:radial-gradient(closest-side,#123362,transparent) }
+.readout-controls { position:absolute; top:max(8px,env(safe-area-inset-top)); left:4%; width:92%; display:flex; justify-content:space-between; z-index:1 }
+.readout-controls button { display:flex; align-items:center; justify-content:center; min-width:46px; min-height:46px; padding:0 14px; gap:8px; font-size:14px; background:var(--key); border-radius:8px }
+.strike-value { display:grid; justify-items:center; gap:3vmin; text-align:center; margin-block:60px; }
+.strike-value[data-flipped=true] { transform:rotate(180deg) }
+.strike-value span { display:flex; align-items:center; gap:10px; color:var(--tint); font-weight:700; font-size:clamp(14px,4.7vmin,40px) }
+.strike-value span:last-child { color:#ffe18e; font-size:clamp(17px,6vmin,52px) }
+.strike-value b { font:800 var(--scale)/1 var(--digits); color:white; text-shadow:0 0 28px #2dbbff70 }
+@media(hover:hover) {
+    .vg-app .field-commands button:not(:disabled):hover,.arena-header .header-actions button:not(:disabled):hover,.table-tools button:hover,
+    .vg-app .trigger-rail .trigger-button:not(:disabled):hover,.vg-app .match-side button:not(:disabled):hover,
+    .vg-app .column-total:not(:disabled):hover,.vg-app .unit-slot[data-empty=true]:hover .slot-grade { background:#30528888; color:white; border-color:var(--tint) }
+    .vg-app .unit-slot[data-empty=true]:hover .unit-circle { opacity:1; filter:drop-shadow(0 0 4px #53ceff70) }
+    .vg-app .battle-board .column-attack:not(:disabled):hover { filter:brightness(1.18) }
+}
+@media (prefers-reduced-motion:no-preference) {
+    .vg-app[data-effects=true] .column-attack:not(:disabled),.vg-app[data-effects=true] .trigger-rail button { transition:filter .15s, transform .15s }
+    .vg-app[data-effects=true] .column-attack:not(:disabled):active,.vg-app[data-effects=true] .trigger-rail button:not(:disabled):active { transform:scale(.96) }
+    .vg-app[data-effects=true] .strike-value { transition:transform .25s ease-out }
+}
+.vg-app[data-effects=false] .digit-track { animation:none }
+
+@media (max-width:1170px) {
+    .vg-app .field-commands .quick-front { display:none }
+}
+@media (max-width:1039px) {
+    .vg-app .arena-header { min-height:calc(56px + env(safe-area-inset-top)); padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right)) }
+    .arena-header .header-settings button { width:42px }
+    .arena-header .header-actions .edge-right { display:none }
+    .vg-app.tools-open { --dock:0px }
+    .vg-app.turn-open { --rail:106px }
+    .vg-app .turn-panel { left:6px; top:calc(66px + env(safe-area-inset-top)); width:96px }
+    .vg-app .battle-main { margin-top:12px; column-gap:12px }
+    .vg-app .field-commands button { padding-inline:5px; font-size:12px }
+    .vg-app .match-side>section { padding:12px }
+    .vg-app .battle-board, .vg-app.turn-open .battle-board { column-gap:7px }
+    .vg-app .field-section { padding-inline:10px }
+}
+@media (max-width:879px), (min-width:1040px) and (max-width:1199px) {
+    .vg-app { --size:520px }
+    .vg-app .battle-main, .vg-app.turn-open .battle-main {
+        width:min(var(--size),calc(100% - 18px - var(--rail) - var(--dock)));
+        display:flex; align-items:stretch; gap:0; padding:0; margin-inline:auto; max-width:none;
+    }
+    .vg-app .table-tools { margin-top:8px }
+    .vg-app .match-side { margin-top:10px; gap:10px }
+    .vg-app .arena-header { padding-inline:max(8px, calc((100% - 700px)/2)) }
+    .vg-app .field-commands .quick-front { display:none }
+    .vg-app .field-commands button { padding:0 5px; gap:5px }
+    .vg-app .turn-panel { left:max(5px,calc((100% - var(--size) - var(--rail) - var(--dock))/2 + 6px)) }
+}
+@media (min-width:1040px) and (max-width:1199px) {
+    .vg-app:not(.tools-open) { --size:1010px }
+    .vg-app:not(.tools-open) .battle-main { width:calc(100% - 32px - var(--rail)); max-width:var(--size); display:grid; gap:0 16px }
+    .vg-app:not(.tools-open) .match-side { margin:0 }
+}
+@media (max-width:639px) {
+    .vg-app .arena-header { padding-inline:max(8px,env(safe-area-inset-left)) max(8px,env(safe-area-inset-right)); min-height:calc(52px + env(safe-area-inset-top)) }
+    .arena-header .brand-title { gap:5px; font-size:21px; letter-spacing:.02em }
+    .arena-crest { width:34px }
+    .arena-header .header-actions { gap:4px }
+    .arena-header .history-group { padding-inline:3px; border:0; gap:0 }
+    .history-group span,.attack-count-button span { display:none }
+    .history-group button, .arena-header .header-settings button { min-width:40px; padding:0; width:40px }
+    .arena-header .header-actions .attack-count-button { gap:5px; padding:0 5px }
+    .arena-header .attack-adjust { right:-56px }
+    .attack-count-button b { font-size:20px }
+    .vg-app .battle-main { margin-top:8px }
+    .vg-app .field-commands { padding:4px; gap:3px }
+    .vg-app .field-commands button { min-height:40px; gap:3px; padding:0 4px; font-size:12px }
+    .vg-app .field-commands .quick-ride { font-size:13px }
+    .vg-app .field-section { padding:8px 6px 9px }
+    .vg-app .battle-board, .vg-app.turn-open .battle-board { --row:128px; gap:5px }
+    .vg-app .unit-slot,.vg-app.turn-open .unit-slot { grid-template-rows:29px 1fr 18px 32px }
+    .vg-app .slot-topline { padding:0; align-items:flex-start }
+    .vg-app .slot-abilities .slot-symbol-button { width:29px; height:28px }
+    .vg-app .slot-abilities .official-symbol { width:20px; height:20px }
+    .vg-app .unit-slot[data-empty=false] .slot-grade { min-width:31px; min-height:28px; font-size:16px; padding:0 3px }
+    .vg-app .slot-actions button { min-height:32px; height:32px }
+    .vg-app .slot-actions .official-symbol { width:19px; height:19px }
+    .vg-app .unit-slot .unit-circle { width:min(98%,116px) }
+    .vg-app .slot-critical { padding-bottom:2px }
+    .slot-critical .v-label { font-size:9px }
+    .vg-app .slot-shield { top:27px; width:24px; min-height:54px; padding:2px; gap:1px }
+    .vg-app .slot-shield span { font-size:13px }
+    .vg-app .unit-slot[data-intercept-shield=true] .unit-power { padding-left:23px }
+    .vg-app .attack-lane { padding-top:3px }
+    .vg-app .column-total { min-height:45px; grid-template-rows:minmax(14px,auto) minmax(24px,auto) }
+    .vg-app .column-total-label { font-size:10px; gap:3px }
+    .vg-app .battle-board .column-attack { font-size:13px; margin-top:1px; min-height:41px; gap:4px }
+    .trigger-rail { margin-top:10px; gap:5px }
+    .trigger-rail .trigger-button { height:58px; gap:1px; font-size:11px; padding-inline:1px }
+    .trigger-rail .trigger-symbol { width:30px; height:30px }
+    :lang(ja) .trigger-rail .trigger-button { font-size:10px }
+    .vg-app .match-side { gap:8px; margin-top:8px }
+    .vg-app[data-skin] .match-side>section { padding:9px 10px }
+    .match-side h2 { font-size:13px }
+    .match-side .match-panel-heading,.match-side .energy-section>div:first-child { margin:0 0 6px; min-height:22px }
+    .energy-section .text-shadow-neon { font-size:21px }
+    .energy-scale { margin-bottom:6px }
+    .vg-app .match-side .energy-actions { gap:4px }
+    .vg-app[data-skin] .match-side .energy-actions button { min-height:37px }
+    .vg-app .match-side .match-counter button { min-height:33px }
+    .vg-app .field-section :is(.trigger-choice,.support-choice) { top:calc(52px + env(safe-area-inset-top)) }
+    .vg-app.turn-open { --rail:81px }
+    .vg-app .turn-panel { width:79px; padding:4px; top:calc(60px + env(safe-area-inset-top)) }
+}
+@media (max-width:370px), (max-height:700px) and (max-width:639px) {
+    .arena-header .brand-title { font-size:18px }
+    .arena-crest { width:28px }
+    .vg-app .arena-header .header-actions { gap:0 }
+    .history-group button,.arena-header .header-settings button { width:36px; min-width:36px }
+    .vg-app .battle-main { margin-top:5px; width:calc(100% - var(--rail) - 12px) }
+    .vg-app .field-section { padding:6px 4px }
+    .vg-app .battle-board, .vg-app.turn-open .battle-board { --row:119px; gap:4px }
+    .vg-app .field-commands button { gap:2px; font-size:11px; min-height:38px; padding:0 2px }
+    .vg-app .field-commands .edge-left svg:first-child,.vg-app .field-commands .next-turn svg { display:none }
+    .vg-app .unit-slot[data-empty=true] .slot-grade { font-size:10px; width:53px; height:53px }
+    .trigger-rail .trigger-button { font-size:10px }
+    .vg-app .match-side .match-counter { gap:1px; grid-template-columns:minmax(0,1fr) 29px minmax(14px,auto) 29px }
+    .match-side .match-counter span { padding:0; font-size:11px }
+}
+@media (max-width:465px) {
+    .vg-app.turn-open .field-commands { display:grid; grid-template-columns:1fr 1fr }
+    .vg-app.turn-open .unit-slot[data-empty=false] .slot-grade { font-size:15px; min-width:23px; padding:0 2px }
+    .vg-app.turn-open .unit-slot[data-empty=false] .slot-grade::before,.vg-app.turn-open .column-total-label svg,.vg-app.turn-open .column-attack svg,.vg-app.turn-open .v-label { display:none }
+    .vg-app.turn-open .slot-abilities .slot-symbol-button { width:23px }
+    .vg-app.turn-open .battle-board .column-attack { font-size:11px; letter-spacing:0 }
+    .vg-app.turn-open .trigger-rail { gap:2px }
+    .vg-app.turn-open .trigger-rail .trigger-button { height:46px }
+    .vg-app.turn-open .trigger-rail .trigger-button>span { display:none }
+    .vg-app.turn-open .match-quick-counters { grid-template-columns:1fr }
+    .vg-app.turn-open .match-side .energy-actions { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    .vg-app.turn-open .match-side .match-panel-heading h2 { font-size:11px }
+    .vg-app.turn-open .match-side .match-turn { display:none }
+    .vg-app.turn-open .guard-details { font-size:11px; gap:0 }
+    .vg-app.turn-open .guard-details svg { display:none }
+    .vg-app.turn-open .guard-circle-row { grid-template-columns:1fr 103px 1fr }
+    .vg-app.turn-open .slot-actions .official-symbol { width:16px; height:16px }
+    .vg-app.turn-open .unit-slot[data-intercept-shield=true] .unit-power { padding-left:18px }
+    .vg-app.turn-open .slot-shield { width:19px }
+}
+/* Keep the six circles, triggers and all EN actions on a 320 × 640 screen. */
+@media (max-width:639px) and (max-height:700px) {
+    .vg-app .battle-board { --row:112px }
+    .vg-app .trigger-rail { margin-top:6px }
+    .vg-app .trigger-rail .trigger-button { height:49px }
+    .vg-app .trigger-rail .trigger-symbol { width:26px; height:26px }
+    .vg-app .unit-slot { grid-template-rows:26px 1fr 15px 30px }
+    .vg-app .slot-actions button { min-height:30px; height:30px }
+    .vg-app .slot-critical { padding-bottom:0 }
+    .vg-app .unit-slot .unit-circle { width:min(99%,103px) }
+    .vg-app .match-side { margin-top:6px }
+    .vg-app[data-skin] .energy-section { padding-block:6px }
+    .vg-app .slot-shield { top:25px }
+}
+
+.guard-drawer .forecast-title { display:none }
+.guard-drawer .forecast-values { border:1px solid var(--rim); border-radius:6px }
+.guard-drawer .guard-status:not([data-safe=true]):not(:has(b)) { color:var(--muted) }
+.vg-app .turn-panel .turn-actions button { font-size:12px; font-weight:600 }
+.vg-app .turn-panel .turn-actions button:not([aria-pressed=true]) { background:var(--key); border-color:var(--rim); color:var(--ink) }
+.vg-app .turn-panel .turn-actions button:first-child { color:#89eec7 }
+.vg-app .turn-panel .turn-actions button:nth-child(4) { color:#ffb6b2 }
+.vg-app .turn-panel .turn-actions button:disabled { opacity:.46 }
+.vg-app .turn-panel .turn-close { min-height:34px }
+.vg-app .column-total:disabled .power-value { color:#a5bddd }
+.vg-app .slot-actions button:disabled { opacity:.4 }
+@media (max-width:639px) {
+    .vg-app .turn-panel .turn-actions button { font-size:11px }
+    .vg-app .slot-abilities>span { min-height:27px }
+    .vg-app .unit-slot[data-empty=true] .slot-grade { width:min(100%,75px); height:70px }
+}

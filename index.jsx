@@ -3,6 +3,11 @@ import './drawer-enhancements.css';
 import './match-upgrade.css';
 import './ring-design.css';
 import './summon-art.css';
+import './arena.css';
+import { ArenaArt } from './ArenaArt.jsx';
+import { AttackReadout, Crest, GuardPanel, GuardForecast, Guide, TableTools } from './Arena.jsx';
+import { ARENA_COPY } from './arena-copy.js';
+import { createPlayHistory, shieldNeeded } from './arena-state.js';
 import { BattleSpells } from './SpellArt.jsx';
 import GradePicker from './GradePicker.jsx';
 import { FieldRing } from './RingArt.jsx';
@@ -11,11 +16,11 @@ import { MATCH_COPY } from './match-copy.js';
 import { SKINS, freshMatch, normalizeMatch, addMatchEvent, pauseMatch, toggleMatchTimer } from './match-state.js';
 import { PwaTools, PwaUpdateNotice } from './PwaTools.jsx';
 import { startPwa } from './pwa-runtime.js';
-import React, { useState, useEffect, useMemo, useCallback, useRef, useLayoutEffect } from 'react';
+import React, { useState, useEffect, useCallback, useRef, useLayoutEffect } from 'react';
 import {
-    Sword, Zap, RotateCcw, X, Settings2, Dices, CircleDollarSign, ChevronDown,
+    Sword, Zap, RotateCcw, X, Dices, CircleDollarSign, ChevronDown,
     Trash2, Move, Shield, Ghost, AlertTriangle, Layers, Crown, CornerUpLeft, Anchor, Plus, Minus, Globe, Users, ChevronsUp,
-    RefreshCcw, // 新增的图标，用于回合重置
+    RefreshCcw, Undo2, Redo2, Maximize2, ChevronsRight, CirclePlay, Swords, Settings,
 } from 'lucide-react';
 
 // --- Constants & Data ---
@@ -142,6 +147,7 @@ const INITIAL_GAME_STATE = {
     units: INITIAL_BOARD,
     energy: 0,
     resources: INITIAL_RESOURCES,
+    resourceCountersMigrated: true,
     extraCounters: [{ name: '', value: 0 }],
     attackCount: 0,
     attackHistory: [],
@@ -165,7 +171,7 @@ const canSelectFreeSupport = (slot, units, guardSlots = []) => {
     const unit = units[slot];
     return slot !== 'front_center' && !!unit && (slot.startsWith('front_') || unit.hasBoost) && !unit.isRested && getSafePower(unit) > 0 && !guardSlots.includes(slot);
 };
-const normalizeState = (raw = {}) => {
+const normalizeState = (raw = {}, trustedHistory = null) => {
     if (!raw || typeof raw !== 'object') raw = {};
     // Keep displayed values when returning from the discarded redesign.
     if (raw.version === 3) {
@@ -215,9 +221,16 @@ const normalizeState = (raw = {}) => {
         guardSlots: [...new Set(Array.isArray(raw.guardSlots) ? raw.guardSlots.filter(slot => slot !== 'front_center' && Object.hasOwn(units, slot) && units[slot].basePower + units[slot].powerBuff > 0) : [])],
         extraCounters, resourceCountersMigrated: true,
         pendingTrigger: ['critical', 'draw', 'heal', 'over'].includes(raw.pendingTrigger?.kind) && ['power', 'critical'].includes(raw.pendingTrigger?.stage)
-            ? { kind: raw.pendingTrigger.kind, stage: raw.pendingTrigger.kind === 'critical' ? raw.pendingTrigger.stage : 'power', beforeUnits: normalizeState({ units: raw.pendingTrigger.beforeUnits || units }).units }
+            ? { kind: raw.pendingTrigger.kind, stage: raw.pendingTrigger.kind === 'critical' ? raw.pendingTrigger.stage : 'power',
+                powerSlot:Object.hasOwn(INITIAL_BOARD,raw.pendingTrigger.powerSlot) ? raw.pendingTrigger.powerSlot : null,
+                beforeUnits: normalizeState({ units: raw.pendingTrigger.beforeUnits || units }).units }
             : null,
-        attackHistory: Array.isArray(raw.attackHistory) ? raw.attackHistory.filter(h => h && h.units).slice(-100).map(h => ({ units: normalizeState({ units: h.units }).units, attackCount: finite(h.attackCount), isMultiSupportMode: h.isMultiSupportMode === true, supportSlots: Array.isArray(h.supportSlots) ? h.supportSlots.filter(slot => slot !== 'front_center' && Object.hasOwn(INITIAL_BOARD, slot)) : [] })) : [],
+        attackHistory: trustedHistory ?? (Array.isArray(raw.attackHistory) ? raw.attackHistory.filter(h => h && h.units).slice(-100).map(h => ({ units: normalizeState({ units: h.units }).units, attackCount: finite(h.attackCount),
+            ...(Object.hasOwn(INITIAL_BOARD, h.attacker) ? {
+                attacker:h.attacker, power:finite(h.power), crit:finite(h.crit,1),
+                boosters:Array.isArray(h.boosters) ? [...new Set(h.boosters.filter(slot=>slot!==h.attacker && Object.hasOwn(INITIAL_BOARD,slot)))] : [],
+            } : {}),
+            isMultiSupportMode: h.isMultiSupportMode === true, supportSlots: Array.isArray(h.supportSlots) ? h.supportSlots.filter(slot => slot !== 'front_center' && Object.hasOwn(INITIAL_BOARD, slot)) : [] })) : []),
     };
 };
 const cloneUnits = (units) => Object.fromEntries(Object.entries(units).map(([key, unit]) => [key, { ...unit }]));
@@ -279,7 +292,7 @@ function PowerNumber({ value, className = '', maxSize = 34, resetKey = '' }) {
         document.fonts?.ready.then(() => { if (mounted) fit(); });
         document.fonts?.addEventListener('loadingdone', fit);
         return () => { mounted = false; observer?.disconnect(); document.fonts?.removeEventListener('loadingdone', fit); };
-    }); // Refit before paint when a rail or another layout control changes width.
+    }, [value, className, maxSize, resetKey]); // ResizeObserver handles rail and layout changes.
     return <span ref={box} className={`power-fit ${className}`}><span ref={text} className="power-value" style={{ fontSize: maxSize }}><RollingDigits value={value} resetKey={resetKey} /></span></span>;
 }
 
@@ -671,31 +684,22 @@ export default function App() {
     const [showTools, setShowTools] = useState(false);
     const [wideScreen, setWideScreen] = useState(() => window.innerWidth >= 1040);
     const [triggerFlash, setTriggerFlash] = useState(false);
-    const [manualInput, setManualInput] = useState("");
-    const [customBasePower, setCustomBasePower] = useState("");
     const opponentAttackPower = gameState.opponentPower;
     const setOpponentAttackPower = value => updateState({ opponentPower: value });
     const [showAttackAdjust, setShowAttackAdjust] = useState(false);
     const [language, setLanguage] = useState('zh');
 
-    // 新增：手动设置 G 盾值的输入状态
-    const [manualGuardInput, setManualGuardInput] = useState("");
-
-    // 新增：存储单位的特殊模式（后排支援/后排攻击）
-
-
-    // 新增：存储单位的 G 级别（可手动调整）
-
     const stateRef = useRef(gameState);
     const [storageWarning, setStorageWarning] = useState(false);
     const [matchDialog, setMatchDialog] = useState(null);
+    const [strike, setStrike] = useState(null);
+    const [guideOpen, setGuideOpen] = useState(false);
+    const [history] = useState(createPlayHistory);
+    useEffect(() => { document.documentElement.lang = language === 'zh' ? 'zh-CN' : language; }, [language]);
     const [secretOpen, setSecretOpen] = useState(false);
     const [combatEffects, setCombatEffects] = useState([]);
     const effectSerial = useRef(0), effectTimers = useRef(new Set()), secretTaps = useRef({ count:0, at:0 });
     useEffect(()=>()=>effectTimers.current.forEach(clearTimeout),[]);
-
-    // 新增：G 标签编辑模式
-
 
     // 操作 G 预设（增加/删除）
     const addGradePreset = (val) => {
@@ -711,7 +715,7 @@ export default function App() {
         updateState({});
     };
 
-    const t = { ...(TRANSLATIONS[language] || TRANSLATIONS.zh), ...(INTERFACE_COPY[language] || INTERFACE_COPY.zh), ...(PLAYMAT_COPY[language] || PLAYMAT_COPY.zh), ...UNIT_VALUE_COPY[language], ...MATCH_COPY[language] };
+    const t = { ...(TRANSLATIONS[language] || TRANSLATIONS.zh), ...(INTERFACE_COPY[language] || INTERFACE_COPY.zh), ...(PLAYMAT_COPY[language] || PLAYMAT_COPY.zh), ...UNIT_VALUE_COPY[language], ...MATCH_COPY[language], ...ARENA_COPY[language] };
 
     const getUnitPower = (unit) => (unit?.basePower || 0) + (unit?.powerBuff || 0);
     useEffect(() => {
@@ -757,10 +761,11 @@ export default function App() {
     }, []);
 
     // 2. Function to update state and save to Local Storage
-    const updateState = (newData, updateLanguage = false, event = null) => {
+    const updateState = (newData, updateLanguage = false, event = null, replay = false) => {
+        if (!replay) history.record(stateRef.current, newData, event?.kind);
         const proposed = { ...stateRef.current, ...newData };
         if (event) proposed.match = addMatchEvent(normalizeMatch(proposed.match), event);
-        const nextState = normalizeState(proposed);
+        const nextState = normalizeState(proposed, proposed.attackHistory === stateRef.current.attackHistory ? proposed.attackHistory : null);
         stateRef.current = nextState;
         setGameState(nextState);
         const nextLanguage = updateLanguage && TRANSLATIONS[newData.language] ? newData.language : language;
@@ -786,6 +791,28 @@ export default function App() {
         if (gestureRef.current) clearTimeout(gestureRef.current.timer);
         gestureRef.current=null;
     };
+    const replayAction = (redo = false) => {
+        if (stateRef.current.pendingTrigger) { if (!redo) cancelTrigger(); return; }
+        const patch = history.step(stateRef.current, redo);
+        if (!patch) return;
+        closePanels();
+        setCombatEffects([]);
+        setTriggerFlash(false);
+        if (patch.guardSlots.length) setShowGuard(true);
+        updateState(patch, false, null, true);
+    };
+    useEffect(() => {
+        const handleShortcut = e => {
+            if (!(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented ||
+                e.target.closest?.('input, textarea, [contenteditable]') || document.querySelector('[role="dialog"]')) return;
+            const key = e.key.toLowerCase();
+            if (key !== 'z' && key !== 'y') return;
+            e.preventDefault();
+            replayAction(key === 'y' || e.shiftKey);
+        };
+        document.addEventListener('keydown',handleShortcut);
+        return () => document.removeEventListener('keydown',handleShortcut);
+    });
     const openMatchDialog = mode => { closePanels();setMatchDialog(mode); };
     const confirmMatchAction = () => {
         const current=stateRef.current;
@@ -842,20 +869,7 @@ export default function App() {
     const interceptShield = gameState.guardSlots.reduce((sum, slot) => sum + getUnitShield(gameState.units[slot]), 0);
     const currentGuard = Math.max(0, finite(gameState.resources.shield)) + interceptShield;
 
-    const { required5kIncrements, currentAttackTarget, isDifferenceMode } = useMemo(() => {
-        const isManualInput = opponentAttackPower != null;
-        const targetATK = isManualInput ? opponentAttackPower : vanguardPower;
-        const effectiveTarget = targetATK - vanguardPower;
-        // Equal power hits: defense must be strictly greater than attack.
-        const guardNeeded = effectiveTarget - currentGuard;
-        const required5kIncrements = gameState.resources.sentinelActive || guardNeeded < 0 ? 0 : Math.floor(guardNeeded / 5000) + 1;
-
-        return {
-            required5kIncrements,
-            currentAttackTarget: targetATK,
-            isDifferenceMode: isManualInput
-        };
-    }, [vanguardPower, currentGuard, opponentAttackPower, gameState.resources.sentinelActive]);
+    const additionalShield = shieldNeeded(opponentAttackPower, vanguardPower + currentGuard, gameState.resources.sentinelActive);
 
     const modifyUnit = useCallback((slot, changes, event = null) => {
         const unit = stateRef.current.units[slot];
@@ -956,7 +970,8 @@ export default function App() {
         if (attackerSlot !== frontSlot && attackerSlot !== backSlot) return;
         const attacker = current.units[attackerSlot];
         if (!attacker || current.guardSlots.includes(attackerSlot) || attacker.isRested || getUnitPower(attacker) <= 0 || (attackerSlot === backSlot && !attacker.isBackRowAttack)) return;
-        const historyEntry = { units: cloneUnits(current.units), attackCount: current.attackCount, isMultiSupportMode: current.isMultiSupportMode, supportSlots: [...current.supportSlots] };
+        const { power:attackPower, boosters } = getAttackDetails(frontSlot, backSlot, attackerSlot);
+        const historyEntry = { attacker:attackerSlot, boosters, power:attackPower, crit:attacker.crit, units: cloneUnits(current.units), attackCount: current.attackCount, isMultiSupportMode: current.isMultiSupportMode, supportSlots: [...current.supportSlots] };
         const newUnits = cloneUnits(current.units);
 
         // Mark attacker as rested and cancel its support
@@ -978,7 +993,7 @@ export default function App() {
             }
         }
 
-        updateState({ units: newUnits, attackCount: current.attackCount + 1, attackHistory: [...current.attackHistory, historyEntry].slice(-100), isMultiSupportMode: false, supportSlots: [] },false,{kind:'attack',slot:attackerSlot,value:getAttackDetails(frontSlot,backSlot,attackerSlot).power});
+        updateState({ units: newUnits, attackCount: current.attackCount + 1, attackHistory: [...current.attackHistory, historyEntry].slice(-100), isMultiSupportMode: false, supportSlots: [] },false,{kind:'attack',slot:attackerSlot,value:attackPower});
         fireEffect('attack',[attackerSlot]);
         setSelectedSlot(null);
     };
@@ -1020,22 +1035,6 @@ export default function App() {
         fireEffect('ride',['front_center']);
     };
 
-    // 保留：一键竖置（新名称为 standAllUnits，不做 Ride）
-    const standAllUnits = () => {
-        const newUnits = cloneUnits(stateRef.current.units);
-        Object.keys(newUnits).forEach(slot => {
-            const unit = newUnits[slot];
-            unit.isRested = false;
-            const isBackRow = slot.startsWith('back');
-            const totalPower = getUnitPower({ ...unit, powerBuff: 0 });
-            if (isBackRow && totalPower > 0 && unit.grade <= 1 && !unit.isBackRowAttack) {
-                unit.isSupporting = true;
-            }
-        });
-        updateState({ units: newUnits, attackHistory: [] });
-        setSelectedSlot(null);
-    };
-
     // 回合结束重置：只清除修正值和暴击等附加状态，不竖置单位
     const roundStateReset = () => {
         const newUnits = cloneUnits(stateRef.current.units);
@@ -1050,35 +1049,6 @@ export default function App() {
         });
         updateState({ units: newUnits, attackCount: 0, attackHistory: [] },false,{kind:'end'});
         setSelectedSlot(null);
-    };
-
-    // 4. 移除伤害上限
-    const modifyResource = (key, delta) => {
-        let current = gameState.resources[key];
-        let newVal = current + delta;
-
-        // OT, 触发器和PG不能为负
-        if (key.endsWith('Triggers') || key === 'sentinelsRemaining' || key === 'otTriggers') {
-            newVal = Math.max(0, newVal);
-        }
-
-        if (key === 'damage' || key === 'soul') {
-            newVal = Math.max(0, newVal); // 确保伤害和魂不能为负，但不设上限
-        }
-
-        updateState({ resources: { ...gameState.resources, [key]: newVal } });
-    };
-
-    const modifyShield = (delta) => {
-        const newShield = gameState.resources.shield + delta;
-        let newResources = { ...stateRef.current.resources, shield: Math.max(0, newShield) };
-
-        // 如果手动修改了G值，自动取消PG状态
-        if (gameState.resources.sentinelActive && delta !== 0) {
-            newResources.sentinelActive = false;
-        }
-
-        updateState({ resources: newResources });
     };
 
     const swapSlots = (source, target) => {
@@ -1121,7 +1091,7 @@ export default function App() {
         if (stateRef.current.pendingTrigger) { resolveTriggerTarget(slot); return; }
         if (stateRef.current.isMultiSupportMode) { selectFreeSupport(slot); return; }
         if (swapSource) { swapSlots(swapSource, slot); return; }
-        setCustomBasePower(''); setManualInput(''); setPowerEditor(null); setGradeEditor(null); setShieldEditor(null); setUnitValueMode('power');
+        setPowerEditor(null); setGradeEditor(null); setShieldEditor(null); setUnitValueMode('power');
         setShowTools(false); setShowAttackAdjust(false);
         setSelectedSlot(selectedSlot === slot ? null : slot);
     };
@@ -1197,25 +1167,25 @@ export default function App() {
 
     const resetDefensePhase = () => {
         const resources = stateRef.current.resources;
-        updateState({ guardSlots: [], resources: { ...resources, shield: 0, sentinelActive: false, sentinelsRemaining: resources.sentinelsRemaining + (resources.sentinelActive ? 1 : 0) } });
-        setOpponentAttackPower(null); setManualGuardInput('');
+        updateState({ opponentPower:null, guardSlots: [], resources: { ...resources, shield: 0, sentinelActive: false, sentinelsRemaining: resources.sentinelsRemaining + (resources.sentinelActive ? 1 : 0) } });
     };
     const settleGuard = () => {
         const current = stateRef.current;
         const units = cloneUnits(current.units);
         current.guardSlots.forEach(slot => { units[slot] = { ...INITIAL_UNIT, isVanguard: false }; });
-        updateState({ units, guardSlots: [], attackHistory: [], resources: { ...current.resources, shield: 0, sentinelActive: false } },false,{kind:'guard',value:currentGuard});
-        setSelectedSlot(null); setOpponentAttackPower(null); setManualGuardInput('');
+        updateState({ units, opponentPower:null, guardSlots: [], attackHistory: [], resources: { ...current.resources, shield: 0, sentinelActive: false } },false,{kind:'guard',value:currentGuard});
+        setSelectedSlot(null);
     };
 
     const applyFrontRowBuff = (value) => {
         const slots = ['front_left', 'front_center', 'front_right'];
         const newUnits = cloneUnits(stateRef.current.units);
-        slots.forEach(slot => {
-            const unit = newUnits[slot];
-            unit.powerBuff += value;
-        });
-        updateState({ units: newUnits });
+        const targets = slots.filter(slot => isTriggerTarget(slot));
+        targets.forEach(slot => { newUnits[slot].powerBuff += value; });
+        if (targets.length) {
+            updateState({ units:newUnits },false,{kind:'trigger',value});
+            fireEffect('trigger', targets);
+        }
     };
 
     const handleLanguageChange = (code) => {
@@ -1278,16 +1248,15 @@ export default function App() {
     const isTriggerTarget = (slot, state = stateRef.current) => getUnitPower(state.units[slot]) !== 0 && !state.guardSlots.includes(slot);
     const cancelTrigger = () => {
         const pending = stateRef.current.pendingTrigger;
-        if (pending) updateState({ units: cloneUnits(pending.beforeUnits), pendingTrigger: null });
+        if (pending) updateState({ units: cloneUnits(pending.beforeUnits), pendingTrigger: null }, false, null, true);
     };
     const beginTrigger = kind => {
         const current = stateRef.current;
         if (current.pendingTrigger || current.isMultiSupportMode) return;
         setSelectedSlot(null); setShowTools(false); setGradeEditor(null); setShieldEditor(null); setSwapSource(null);
         if (kind === 'front') {
-            const units = cloneUnits(current.units);
-            ['front_left', 'front_center', 'front_right'].filter(slot => isTriggerTarget(slot, current)).forEach(slot => { units[slot].powerBuff += 10000; });
-            updateState({ units }); setTriggerFlash(true);
+            applyFrontRowBuff(10000);
+            setTriggerFlash(true);
         } else if (Object.keys(current.units).some(slot => isTriggerTarget(slot, current))) {
             updateState({ pendingTrigger: { kind, stage: 'power', beforeUnits: cloneUnits(current.units) } });
         }
@@ -1299,18 +1268,23 @@ export default function App() {
         const units = cloneUnits(current.units);
         if (pending.stage === 'critical') {
             units[slot].crit += 1;
-            updateState({ units, pendingTrigger: null },false,{kind:'trigger',slot,value:1});
+            const match = pending.powerSlot
+                ? addMatchEvent(current.match,{kind:'trigger',slot:pending.powerSlot,value:10000})
+                : current.match;
+            updateState({ units, match, pendingTrigger:null },false,{kind:'trigger',slot,value:1});
             fireEffect('trigger',[slot]);
         } else {
             units[slot].powerBuff += pending.kind === 'over' ? OT_BUFF_VALUE : 10000;
             if (pending.kind === 'over') units[slot].otActive = true;
-            updateState({ units, pendingTrigger: pending.kind === 'critical' ? { ...pending, stage: 'critical' } : null },false,{kind:'trigger',slot,value:pending.kind==='over' ? OT_BUFF_VALUE : 10000});
+            const critical = pending.kind === 'critical';
+            updateState({ units, pendingTrigger: critical ? { ...pending, stage:'critical', powerSlot:slot } : null }, false,
+                critical ? null : { kind:'trigger', slot, value:pending.kind==='over' ? OT_BUFF_VALUE : 10000 });
             fireEffect(pending.kind==='over'?'over':'trigger',[slot]);
         }
     };
     const togglePanel = panel => {
         if (panel === 'turn') { setShowTopControls(current => !current); return; }
-        if (panel === 'guard') { if (showGuard && stateRef.current.pendingTrigger) cancelTrigger(); setShowGuard(current => !current); return; }
+        if (panel === 'guard') { setShowGuard(current => !current); return; }
         setSelectedSlot(null); setGradeEditor(null); setShieldEditor(null); setShowAttackAdjust(false);
         setShowTools(panel === 'tools' && !showTools);
     };
@@ -1347,12 +1321,22 @@ export default function App() {
     const columns = ['left', 'center', 'right'];
     const hasBackRowAttack = columns.some(column => gameState.units[`back_${column}`].isBackRowAttack);
 
+    const locked = !!gameState.pendingTrigger || gameState.isMultiSupportMode;
+    const openGuard = () => {
+        if (locked) return;
+        closePanels();
+        setPowerEditor(null);
+        setSelectedSlot('guard');
+    };
+    const slotLabels = {front_left:t.front_l,front_center:t.vanguard,front_right:t.front_r,back_left:t.back_l,back_center:t.back_c,back_right:t.back_r};
+
     // --- Renderers ---
 
     const renderUnitSlot = (id, label) => {
         const unit = gameState.units[id];
         const isVanguardSlot = id === 'front_center';
         const power = getUnitPower(unit);
+        const empty = !isVanguardSlot && unit.basePower === 0 && unit.powerBuff === 0 && !unit.grade;
         const reserved = gameState.guardSlots.includes(id);
         const supportable = !isVanguardSlot && unit.hasBoost && (id.startsWith('back') || gameState.isMultiSupportMode);
         const selected = selectedSlot === id;
@@ -1367,12 +1351,12 @@ export default function App() {
         const tone = selected ? 'bg-slate-800' : source || target ? 'bg-blue-900/20' : unit.isRested ? 'bg-slate-950/90 opacity-40' : unit.isSupporting ? 'bg-green-900/20' : isVanguardSlot ? 'bg-red-950/20' : 'bg-slate-900/80';
         const numberTone = unit.otActive ? 'rainbow-text' : isVanguardSlot ? 'text-blue-400' : power > 0 ? 'text-yellow-400' : power < 0 ? 'text-red-500' : 'text-slate-400';
         return <div key={id} role="group" tabIndex={0} aria-label={label + ' ' + formatNumber(power) + (unit.isRested ? ', ' + t.rest : '')}
-            data-testid={'unit-' + id} data-slot={id} data-value={power} data-reserved={reserved}
+            data-testid={'unit-' + id} data-slot={id} data-empty={empty} data-value={power} data-reserved={reserved}
             data-rested={unit.isRested} data-intercept-shield={showInterceptShield || undefined}
             data-trigger-stage={triggerStage || undefined}
             data-selection={selected || source || target || !!triggerStage || supportTarget ? 'true' : undefined}
             data-support-target={supportTarget || undefined} data-support-selected={supportSelected || undefined}
-            onClickCapture={e => { if (stateRef.current.pendingTrigger || stateRef.current.isMultiSupportMode) { e.stopPropagation(); e.preventDefault(); handleSlotClick(id); } }}
+            onClickCapture={e => { if (swapSource || stateRef.current.pendingTrigger || stateRef.current.isMultiSupportMode) { e.stopPropagation(); e.preventDefault(); handleSlotClick(id); } }}
             onClick={() => handleSlotClick(id)}
             onKeyDown={e => {
                 if (e.target !== e.currentTarget) return;
@@ -1391,16 +1375,19 @@ export default function App() {
                     {unit.hasTripleStrike && <span title={t.triple_strike}><OfficialSymbol kind="tripleDrive" /></span>}
                     {unit.hasBoost && (supportable ? <button type="button" data-testid={'boost-' + id} aria-label={activeSupport ? t.support_off : t.boost} aria-pressed={activeSupport} disabled={unit.isRested || power <= 0 || reserved} className={'slot-symbol-button ' + (activeSupport ? 'is-supporting' : '')} onClick={e => { e.stopPropagation(); toggleSupport(id); }}><OfficialSymbol kind="boost" /></button> : <span title={t.boost}><OfficialSymbol kind="boost" /></span>)}
                 </div>
-                <button type="button" data-grade-toggle data-testid={'grade-' + id} aria-label={label + ' ' + t.edit_grade} className="slot-grade" onClick={e => openGrade(e, id)}>{unit.grade}</button>
+                <button type="button" data-grade-toggle data-testid={'grade-' + id} aria-label={label + ' ' + (empty ? t.call : t.edit_grade)}
+                    className="slot-grade" onClick={e => openGrade(e, id)}>
+                    {empty ? <><Plus size={25} strokeWidth={1.7}/><span>{t.call}</span></> : unit.grade}
+                </button>
             </div>
             {showInterceptShield && <button type="button" data-shield-toggle data-testid={'shield-' + id} aria-label={label + ' ' + t.shield_value + ' ' + formatNumber(getUnitShield(unit))} className="slot-shield" onClick={e => openShield(e, id)}><Shield size={11} /><span>{formatNumber(getUnitShield(unit))}</span></button>}
-            <PowerNumber value={power} maxSize={power.toString().length > 8 ? 22 : 34} resetKey={id} className={'unit-power font-mono ' + numberTone} />
-            <div className="slot-critical">{unit.isRested && <span className="unit-rest-label" aria-hidden="true">{t.rest}</span>}{unit.crit !== 1 && <><OfficialSymbol kind="critical" /><span>{unit.crit}</span></>}{reserved && <OfficialSymbol kind="intercept" />}</div>
+            <PowerNumber value={power} maxSize={power.toString().length > 8 ? 22 : wideScreen ? 40 : 34} resetKey={id} className={'unit-power font-mono ' + numberTone} />
+            <div className="slot-critical">{isVanguardSlot && !unit.isRested && unit.crit === 1 && <span className="v-label" aria-hidden="true">VANGUARD</span>}{unit.isRested && <span className="unit-rest-label" aria-hidden="true">{t.rest}</span>}{unit.crit !== 1 && <><OfficialSymbol kind="critical" /><span>{unit.crit}</span></>}{reserved && <OfficialSymbol kind="intercept" />}</div>
             <div className={'slot-actions' + (id.startsWith('back') && power > 0 ? ' slot-rear-actions' : '')}>
                 {id.startsWith('back') && power > 0 && <button type="button" aria-label={t.rear_attack} aria-pressed={unit.isBackRowAttack} disabled={reserved} className={'slot-symbol-button ' + (unit.isBackRowAttack ? 'is-attacking' : '')} onClick={e => { e.stopPropagation(); modifyUnit(id, { isBackRowAttack: !unit.isBackRowAttack, isSupporting: false }); }}><Sword size={15} /></button>}
-                <button type="button" aria-label={t.rest} disabled={unit.isRested || reserved} onClick={e => { e.stopPropagation(); restUnit(id); }}><OfficialSymbol kind="rest" /></button>
+                <button type="button" aria-label={t.rest} disabled={empty || unit.isRested || reserved} onClick={e => { e.stopPropagation(); restUnit(id); }}><OfficialSymbol kind="rest" /></button>
                 <button type="button" aria-label={t.stand} disabled={!unit.isRested || reserved} onClick={e => { e.stopPropagation(); standUnit(id); }}><OfficialSymbol kind="stand" /></button>
-                <button type="button" aria-label={t.retire} disabled={reserved || isVanguardSlot} className="text-red-500" onClick={e => { e.stopPropagation(); handleRetire(id); }}><Trash2 size={14} /></button>
+                <button type="button" aria-label={t.retire} disabled={empty || reserved || isVanguardSlot} className="text-red-500" onClick={e => { e.stopPropagation(); handleRetire(id); }}><Trash2 size={14} /></button>
             </div>
         </div>;
     };
@@ -1418,16 +1405,25 @@ export default function App() {
         </div>
     </aside>;
 
+    const renderTriggers = () => <div className="trigger-rail">
+        {['critical', 'draw', 'front', 'heal', 'over'].map(kind =>
+            <button type="button" key={kind} className={'trigger-button trigger-' + kind} data-testid={'trigger-' + kind}
+                aria-label={triggerNames[kind]} title={triggerNames[kind]} aria-pressed={gameState.pendingTrigger?.kind === kind}
+                disabled={locked} onClick={() => beginTrigger(kind)}>
+                <TriggerSymbol kind={kind} /><span>{t.triggerLabels[kind]}</span>
+            </button>)}
+    </div>;
+
     const renderGuardCircle = () => <div className={'guard-circle-row ' + (dragState?.target === 'guard' ? 'is-drop-target' : '')}>
-        {['critical', 'draw', 'over', 'heal', 'front'].map(kind => <button type="button" key={kind} className={'trigger-button trigger-' + kind} data-testid={'trigger-' + kind} aria-label={triggerNames[kind]} title={triggerNames[kind]} aria-pressed={gameState.pendingTrigger?.kind === kind} disabled={!!gameState.pendingTrigger || gameState.isMultiSupportMode} onClick={() => beginTrigger(kind)}><TriggerSymbol kind={kind} /></button>)}
+        <span className="guard-caption">{t.guard_circle}</span>
         <div role="group" tabIndex={0} aria-label={t.guard_circle + ' ' + formatNumber(currentGuard)} data-testid="guard-circle" data-guard-drop data-value={currentGuard}
-            className="guard-circle" onClick={() => { if (gameState.pendingTrigger || gameState.isMultiSupportMode) return; setPowerEditor(null); setSelectedSlot('guard'); setGradeEditor(null); setShieldEditor(null); setShowTools(false); }}
-            onKeyDown={e => { if (!gameState.pendingTrigger && !gameState.isMultiSupportMode && e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); setSelectedSlot('guard'); } }}>
+            className="guard-circle" onClick={openGuard}
+            onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openGuard(); } }}>
             <span aria-hidden="true" className="unit-circle circle-guard" />
             <span className="guard-emblem" aria-hidden="true">G</span>
             <PowerNumber value={currentGuard} maxSize={30} className="guard-number" />
         </div>
-        {gameState.pendingTrigger && <div className="trigger-choice" role="status"><span>{gameState.pendingTrigger.stage === 'critical' ? triggerNames.crit : triggerNames.power}</span><button type="button" data-testid="trigger-cancel" aria-label={triggerNames.cancel} onClick={cancelTrigger}><X size={14} /></button></div>}
+        <button type="button" className="guard-details" disabled={locked} onClick={openGuard}>{t.openGuard}<ChevronsRight size={14}/></button>
         <div className="guard-reservations">{gameState.guardSlots.map(slot => <button type="button" key={slot} disabled={!!gameState.pendingTrigger} data-testid={'guard-reserved-' + slot} aria-label={t.cancel_guard + ' ' + ({ front_left: t.front_l, front_right: t.front_r, back_left: t.back_l, back_center: t.back_c, back_right: t.back_r })[slot]} onClick={() => updateState({ guardSlots: stateRef.current.guardSlots.filter(id => id !== slot) })}><OfficialSymbol kind="intercept" /><span>{formatNumber(getUnitShield(gameState.units[slot]))}</span><X size={12} /></button>)}</div>
     </div>;
 
@@ -1439,8 +1435,11 @@ export default function App() {
                     <button type="button" data-testid="perfect-guard" aria-pressed={gameState.resources.sentinelActive} disabled={!gameState.resources.sentinelActive && gameState.resources.sentinelsRemaining === 0} className={'perfect-guard-button ' + (gameState.resources.sentinelActive ? 'is-active' : '')} onClick={handlePerfectGuard}><Shield size={18} /><span>{gameState.resources.sentinelActive ? t.pg_off : t.pg_button}</span><b>{gameState.resources.sentinelsRemaining}</b></button>
                 </div>
             </div>
-            <div className="guard-status" data-testid="guard-status" data-safe={required5kIncrements === 0}>{required5kIncrements === 0 ? t.guard_success : <>{t.guard_need}<b>{formatNumber(required5kIncrements * 5000)}</b></>}</div>
+            <div className="guard-status" aria-live="polite" data-testid="guard-status" data-safe={additionalShield === 0 || gameState.resources.sentinelActive}>
+                {gameState.resources.sentinelActive ? t.pgActive : additionalShield == null ? t.shieldHint : additionalShield===0 ? t.guard_success : <>{t.guard_need}<b>{formatNumber(additionalShield)}</b></>}
+            </div>
             <section className="guard-input-section"><label htmlFor="opponent-power">{t.opponent_atk}</label><input id="opponent-power" type="number" min="0" inputMode="numeric" value={opponentAttackPower ?? ''} placeholder={t.opponent_atk} onChange={e => setOpponentAttackPower(e.target.value === '' ? null : Math.max(0, finite(e.target.value)))} /><div className="guard-presets">{ATTACK_PRESETS.map(power => <button type="button" key={power} aria-pressed={opponentAttackPower === power} onClick={() => setOpponentAttackPower(power)}>{power / 1000}k</button>)}</div></section>
+            {opponentAttackPower != null && <GuardForecast compact t={t} attack={opponentAttackPower} defense={vanguardPower+currentGuard} pg={gameState.resources.sentinelActive}/>}
             <section className="guard-input-section"><label htmlFor="manual-shield">{t.manual_shield}</label><input id="manual-shield" type="number" min="0" inputMode="numeric" value={gameState.resources.shield} onChange={e => updateState({ resources: { ...stateRef.current.resources, shield: Math.max(0, finite(e.target.value)) } })} /><div className="guard-presets">{SHIELD_ACTIONS.map(action => <button type="button" key={action.val} onClick={() => updateState({ resources: { ...stateRef.current.resources, shield: Math.max(0, stateRef.current.resources.shield + action.val) } })}>{action['label_' + language]}</button>)}</div></section>
             {gameState.guardSlots.length > 0 && <div className="guard-added-shield"><OfficialSymbol kind="intercept" /><span>{t.intercept} {gameState.guardSlots.length}</span><b>{formatNumber(interceptShield)}</b></div>}
             <div className="guard-finish"><button type="button" onClick={resetDefensePhase}>{t.cancel_guard}</button><button type="button" data-testid="guard-resolve" onClick={settleGuard}>{t.settle_guard}</button></div>
@@ -1454,22 +1453,35 @@ export default function App() {
             ? gameState.supportSlots.filter(id => id !== attackerId && isFreeSupportTarget(id, gameState)).map(id => [id, gameState.units[id]])
             : !gameState.guardSlots.includes(otherId) && gameState.units[otherId].hasBoost && gameState.units[otherId].isSupporting && !gameState.units[otherId].isRested ? [[otherId, gameState.units[otherId]]] : [];
         const supportPower = supports.reduce((sum, [, unit]) => sum + getUnitPower(unit), 0);
-        return { power: getUnitPower(attacker) + supportPower, supported: supportPower > 0 };
+        return { power: getUnitPower(attacker) + supportPower, supported: supportPower > 0, boosters:supports.map(([slot])=>slot) };
     };
-    const TotalPowerDisplay = ({ frontId, backId, attackerId = frontId }) => {
-        const { power, supported } = getAttackDetails(frontId, backId, attackerId);
-        return <div className="column-total" data-testid={`total-${attackerId}`} data-value={power} data-rested={gameState.units[attackerId].isRested}>
-            <div className="column-total-label">{supported ? t.column_total_supporting : t.column_total_solo}</div>
-            <PowerNumber value={power} maxSize={power.toString().length > 8 ? 18 : 22} className={`font-mono ${supported ? 'text-green-400' : 'text-cyan-400'}`} />
-        </div>;
+    const renderTotal = (frontId, backId, attackerId) => {
+        const attacker = gameState.units[attackerId];
+        const previous = attacker.isRested && getUnitPower(attacker)>0 && gameState.attackHistory.findLast(h => h.attacker === attackerId);
+        const { power:live, supported } = getAttackDetails(frontId, backId, attackerId);
+        // Boost flags clear on rest. Remember who boosted so drive checks can still
+        // raise the attacker's power or critical before the next attack.
+        const resolving = previous && previous === gameState.attackHistory.at(-1);
+        const power = resolving
+            ? previous.boosters.reduce((sum,id)=>sum+getUnitPower(gameState.units[id]), getUnitPower(attacker))
+            : previous ? previous.power : live;
+        const crit = previous && !resolving ? previous.crit : attacker.crit;
+        const label = slotLabels[attackerId];
+        const canShow = !!previous || (getUnitPower(attacker)>0 && !gameState.guardSlots.includes(attackerId));
+        return <button type="button" className="column-total" data-testid={`total-${attackerId}`} data-value={power} data-rested={attacker.isRested}
+            aria-label={label + ' ' + t.show + ' ' + formatNumber(power)} disabled={!canShow || locked}
+            onClick={() => setStrike({ label, power, crit, last:!!previous })}>
+            <div className="column-total-label">{previous ? t.last : supported ? t.boostTotal : t.total}{canShow && <Maximize2 size={11}/>}</div>
+            <PowerNumber value={power} maxSize={wideScreen ? 30 : 25} className={`font-mono ${supported ? 'text-green-400' : 'text-cyan-400'}`} />
+        </button>;
     };
-    const ColumnAttackButton = ({ frontId, backId, attackerId = frontId, compact = false }) => {
+    const renderAttack = (frontId, backId, attackerId, compact = false) => {
         const attacker = gameState.units[attackerId];
         const isBack = attackerId === backId;
         const disabled = !!gameState.pendingTrigger || gameState.guardSlots.includes(attackerId) || attacker.isRested || getUnitPower(attacker) <= 0 || (isBack && !attacker.isBackRowAttack);
-        return <button type="button" data-testid={`attack-${attackerId}`} onClick={() => attackColumn(frontId, backId, attackerId)} disabled={disabled}
+        return <button key={attackerId} type="button" data-testid={`attack-${attackerId}`} onClick={() => attackColumn(frontId, backId, attackerId)} disabled={disabled}
             className={`column-attack w-full rounded-lg font-bold text-xs transition-colors border ${compact ? 'attack-between' : 'py-2 mt-1'} ${disabled ? 'bg-slate-900 text-slate-600 border-slate-900 opacity-50' : 'bg-red-800/50 text-red-300 border-red-700 hover:bg-red-700/70 active:scale-[0.98]'}`}>
-            {actionCopy.attack}
+            <Swords size={16} aria-hidden="true"/>{actionCopy.attack}
         </button>;
     };
 
@@ -1477,16 +1489,15 @@ export default function App() {
 
     return (
         <div className={'vg-app min-h-screen bg-black text-slate-200 font-sans overflow-x-hidden' + (showTopControls ? ' turn-open' : '') + (showTools ? ' tools-open' : '') + (showGuard ? ' guard-open' : '')} data-skin={gameState.skin} data-effects={gameState.effects}>
-            <header className="bg-slate-950/90 backdrop-blur-md border-b border-slate-800 px-4 py-2 flex justify-between items-center shadow-xl sticky top-0 z-40">
-                <div className="flex items-center gap-2">
-                    <div className="w-2 h-5 bg-cyan-500 rounded-sm shadow-[0_0_8px_#06b6d4]"></div>
-                    <h1 className="font-bold text-base tracking-widest text-white font-mono"><button type="button" className="brand-title" data-testid="brand-title" onClick={tapBrand}>{t.app_name}</button></h1>
-                </div>
-                <div className="header-actions flex items-center gap-3">
+            <ArenaArt/>
+            <header className="arena-header">
+                <h1><button type="button" className="brand-title" data-testid="brand-title" onClick={tapBrand}>
+                    <Crest/><span>{t.app_name}</span>
+                </button></h1>
+                <div className="header-actions">
                     <div className="relative">
-                        <button data-testid="attack-count-toggle" onClick={() => setShowAttackAdjust(!showAttackAdjust)} className="attack-count-button flex items-center gap-1 bg-slate-800 px-2 py-1 rounded-full text-xs hover:bg-slate-700 transition-colors">
-                            <Sword size={12} className="text-yellow-400" />
-                            <span className="text-slate-300 font-bold">{t.attack}: {gameState.attackCount}</span>
+                        <button data-testid="attack-count-toggle" onClick={() => setShowAttackAdjust(!showAttackAdjust)} aria-expanded={showAttackAdjust} aria-label={t.attack + ' ' + gameState.attackCount} className="attack-count-button">
+                            <Swords size={16}/><span>{t.attack}</span><b>{gameState.attackCount}</b>
                         </button>
                         {showAttackAdjust && (
                             <div className="attack-adjust absolute right-0 mt-1 w-40 bg-slate-900 border border-slate-700 rounded-lg shadow-xl p-2 z-50">
@@ -1499,15 +1510,19 @@ export default function App() {
                             </div>
                         )}
                     </div>
-                    <button type="button" className="guard-toggle" data-testid="guard-toggle" aria-label={t.guard_circle} aria-expanded={showGuard} aria-controls="guard-circle-area" onClick={() => togglePanel('guard')}><Shield size={17} /><ChevronDown size={12} className={showGuard ? 'is-open' : ''} /></button>
-                    <div className="relative header-settings"><button aria-label={t.settings} data-testid="settings-toggle" onClick={() => togglePanel('tools')} className={`p-2 rounded transition-colors ${showTools ? 'text-cyan-400 bg-cyan-950' : 'text-slate-400'}`}><Settings2 size={18} /></button></div>
+                    <div className="history-group">
+                        <button type="button" data-testid="undo" title={t.undo} aria-label={t.undo} disabled={!history.canUndo && !gameState.pendingTrigger}
+                            onClick={()=>replayAction()}><Undo2/><span>{t.undo}</span></button>
+                        <button type="button" data-testid="redo" title={t.redo} aria-label={t.redo} disabled={!history.canRedo || !!gameState.pendingTrigger}
+                            onClick={()=>replayAction(true)}><Redo2/><span>{t.redo}</span></button>
+                    </div>
+                    <div className="header-settings"><button type="button" aria-label={t.settings} data-testid="settings-toggle" aria-expanded={showTools} onClick={() => togglePanel('tools')}><Settings size={20} /></button></div>
+                    <button type="button" className="edge-handle edge-right" data-testid="settings-edge" aria-label={t.settings} aria-expanded={showTools} onClick={() => togglePanel('tools')}><Settings size={18} /><span>{t.settings}</span></button>
                 </div>
             </header>
             <PwaUpdateNotice language={language} />
-            <button type="button" className="edge-handle edge-left" data-testid="turn-toggle" aria-label={t.turn_controls} aria-expanded={showTopControls} aria-controls="top-controls" onClick={() => togglePanel('turn')}><RefreshCcw size={14} /><span>{language === 'zh' ? '回合' : language === 'ja' ? 'ターン' : 'Turn'}</span></button>
-            <button type="button" className="edge-handle edge-right" data-testid="settings-edge" aria-label={t.settings} aria-expanded={showTools} onClick={() => togglePanel('tools')}><Settings2 size={14} /><span>{t.settings}</span></button>
             {showTopControls && renderTurnPanel()}
-            {storageWarning && <p role="status" className="p-3 text-amber-300">本地保存失败，当前操作仍可继续；请保持页面打开。</p>}
+            {storageWarning && <p role="status" className="p-3 text-amber-300">{t.saveIssue}</p>}
             {showTools && (
                 <div className="drawer-backdrop tools-backdrop" onClick={() => setShowTools(false)}><div role={wideScreen ? 'region' : 'dialog'} aria-modal={wideScreen ? undefined : true} aria-label={t.settings} onClick={e => e.stopPropagation()} className="tools-panel mx-4 mt-2 bg-slate-900 border border-slate-700 rounded-lg p-3 shadow-2xl mb-4">
                     <div className="tools-heading flex justify-between items-center"><span className="text-sm text-slate-300">{t.settings}</span><button aria-label={t.close} onClick={() => setShowTools(false)} className="p-2"><X size={20} /></button></div>
@@ -1549,9 +1564,8 @@ export default function App() {
                                                 Object.entries(newUnits).forEach(([slot, unit]) => {
                                                     if (unit.grade === idx && unit.basePower === GRADE_PRESETS[idx] && (idx > 0 || slot === 'front_center')) newUnits[slot] = { ...unit, basePower: val };
                                                 });
-                                                updateState({ units: newUnits });
                                                 GRADE_PRESETS.splice(0, GRADE_PRESETS.length, ...newPresets);
-                                                updateState({ gradePresets: newPresets });
+                                                updateState({ units:newUnits, gradePresets: newPresets });
                                             }
                                         }}
                                         className="w-full bg-slate-800 text-slate-200 text-[10px] px-1 py-0.5 rounded outline-none border border-slate-700 focus:border-cyan-400 text-center font-mono"
@@ -1566,30 +1580,55 @@ export default function App() {
                     </details>
                 </div></div>
             )}
-            <main className="battle-main p-3 max-w-md mx-auto">
+            <main className="battle-main">
+                <nav className="field-commands" aria-label={t.turn_controls}>
+                    <button type="button" className="edge-handle edge-left" data-testid="turn-toggle" aria-label={t.turn_controls} aria-expanded={showTopControls} aria-controls="top-controls" onClick={() => togglePanel('turn')}>
+                        <RefreshCcw size={15} /><span>{t.turn_number}{gameState.match.turn ? ' '+gameState.match.turn : ''}</span><ChevronDown size={14}/>
+                    </button>
+                    <button type="button" className="next-turn" disabled={locked} onClick={handleTurnStart} data-testid="start-turn"><CirclePlay size={16}/>{t.start}</button>
+                    <button type="button" className="quick-ride" disabled={locked || vanguardUnit.grade >= 4 || vanguardUnit.isStriding} onClick={rideNextGrade} data-testid="quick-ride"><ChevronsUp size={17}/>{vanguardUnit.grade>=3 ? t.stride : 'Ride G' + (vanguardUnit.grade+1)}</button>
+                    <button type="button" className="quick-front" disabled={locked} onClick={()=>applyFrontRowBuff(10000)}>{t.lineup} +10k</button>
+                    <button type="button" className="guard-toggle" data-testid="guard-toggle" aria-label={t.guard_circle} aria-expanded={showGuard} aria-controls="guard-circle-area" onClick={() => togglePanel('guard')}>
+                        <Shield size={16}/>{t.guard}<ChevronDown size={14} className={showGuard ? 'is-open' : ''}/>
+                    </button>
+                </nav>
                 {showGuard && <section id="guard-circle-area">{renderGuardCircle()}</section>}
                 <section className="field-section">
                     <BattleSpells effects={gameState.effects ? combatEffects : []} units={gameState.units} t={t}/>
+                    {gameState.pendingTrigger && <div className="trigger-choice" role="status"><span>{gameState.pendingTrigger.stage === 'critical' ? triggerNames.crit : triggerNames.power}</span><button type="button" data-testid="trigger-cancel" aria-label={triggerNames.cancel} onClick={cancelTrigger}><X size={14} /></button></div>}
                     {gameState.isMultiSupportMode && <div className="support-choice" role="status"><span>{actionCopy.choose_support} · {gameState.supportSlots.length}</span><button type="button" data-testid="support-cancel" aria-label={actionCopy.cancel_support} onClick={cancelFreeSupport}><X size={14} /></button></div>}
                     <div className={'battle-board grid grid-cols-3 gap-2' + (hasBackRowAttack ? ' has-back-attack' : '')}>
                         {columns.map(column => renderUnitSlot(`front_${column}`, column === 'center' ? t.vanguard : column === 'left' ? t.front_l : t.front_r))}
-                        {hasBackRowAttack && columns.map(column => <ColumnAttackButton key={`front-attack-${column}`} frontId={`front_${column}`} backId={`back_${column}`} attackerId={`front_${column}`} compact />)}
+                        {hasBackRowAttack && columns.map(column => renderAttack(`front_${column}`, `back_${column}`, `front_${column}`, true))}
                         {columns.map(column => renderUnitSlot(`back_${column}`, column === 'left' ? t.back_l : column === 'center' ? t.back_c : t.back_r))}
-                        {columns.map(column => { const attackerId = `${hasBackRowAttack ? 'back' : 'front'}_${column}`; return <div key={`attack-${column}`} className="attack-lane min-w-0"><TotalPowerDisplay frontId={`front_${column}`} backId={`back_${column}`} attackerId={attackerId} /><ColumnAttackButton frontId={`front_${column}`} backId={`back_${column}`} attackerId={attackerId} /></div>; })}
+                        {columns.map(column => {
+                            const frontId = 'front_'+column, backId = 'back_'+column;
+                            const attackerId = hasBackRowAttack ? backId : frontId;
+                            return <div key={'attack-'+column} className="attack-lane min-w-0">
+                                {renderTotal(frontId,backId,attackerId)}
+                                {renderAttack(frontId,backId,attackerId)}
+                            </div>;
+                        })}
                     </div>
+                    {renderTriggers()}
                 </section>
+                <div className="match-side">
                 <section className="energy-section bg-slate-900/50 border border-slate-700 rounded-xl p-3">
-                    <div className="flex justify-between items-end mb-2 border-b border-slate-800 pb-2"><h2 className="text-[10px] font-bold text-cyan-500 uppercase tracking-[0.2em] flex items-center gap-1"><Zap size={12} /> {t.energy}</h2><div className="text-2xl font-black text-white font-mono leading-none text-shadow-neon">{gameState.energy} / {MAX_ENERGY}</div></div>
-                    <div className="flex justify-between gap-0.5 h-8 items-center px-1 mb-3 relative">
-                        <div className="absolute left-1 right-1 h-0.5 bg-slate-800 top-1/2 -translate-y-1/2 z-0"></div>
-                        {Array.from({ length: 11 }).map((_, i) => (<button key={i} onClick={() => setEnergy(i)} aria-label={`${t.energy}: ${i}`} aria-pressed={i === gameState.energy} data-energy-state={i === gameState.energy ? 'current' : i < gameState.energy ? 'filled' : 'empty'} className="energy-node relative z-10"/>))}
+                    <div className="flex justify-between items-end mb-2 border-b border-slate-800 pb-2"><h2 className="text-[10px] font-bold text-cyan-500 uppercase tracking-[0.2em] flex items-center gap-1"><Zap size={16} fill="currentColor"/> {t.energy}</h2><div className="text-2xl font-black text-white font-mono leading-none text-shadow-neon">{gameState.energy} <small>/ {MAX_ENERGY}</small></div></div>
+                    <div className="energy-scale">
+                        {Array.from({ length: 11 }).map((_, i) => (<button key={i} onClick={() => setEnergy(i)} aria-label={`${t.energy}: ${i}`} aria-pressed={i === gameState.energy} data-energy-state={i === gameState.energy ? 'current' : i < gameState.energy ? 'filled' : 'empty'} className="energy-node relative z-10">{i}</button>))}
                     </div>
                     <div className="energy-actions grid grid-cols-6 gap-1.5">{ENERGY_ACTIONS.map(action => (<button key={action.label_zh} onClick={() => setEnergy(gameState.energy + action.value)} className={`${action.color} border border-cyan-800/50 rounded py-1 text-[10px] font-bold`}>{action[`label_${language}`]}</button>))}</div>
                 </section>
 
                 <MatchPanel match={gameState.match} resources={gameState.resources} canRestore={!!gameState.resetBackup} t={t} onTimer={()=>updateState({match:toggleMatchTimer(stateRef.current.match)},false,{kind:'timer'})} onReset={()=>openMatchDialog('reset')} onRestore={()=>openMatchDialog('restore')} onCounter={(key,delta)=>updateState({resources:{...stateRef.current.resources,[key]:Math.max(0,stateRef.current.resources[key]+delta)}})}/>
+                <GuardPanel attack={opponentAttackPower} defense={vanguardPower+currentGuard} pg={gameState.resources.sentinelActive}
+                    onSet={setOpponentAttackPower} onOpen={openGuard} t={t} locked={locked}/>
+                </div>
+                <TableTools t={t} onGuide={()=>setGuideOpen(true)}/>
             </main>
-            <div className="field-horizon" aria-hidden="true"><i/><i/><i/></div>
+            {strike && <AttackReadout strike={strike} t={t} onClose={()=>setStrike(null)}/>}
+            {guideOpen && <Guide t={t} onClose={()=>setGuideOpen(false)}/>}
             {selectedSlot && selectedSlot !== 'guard' && (
                 <div className="drawer-backdrop" onClick={() => setSelectedSlot(null)}>
                     <div role="dialog" aria-modal="true" aria-label={t.unit_adj} onClick={e => e.stopPropagation()} className="unit-drawer fixed bottom-0 inset-x-0 bg-[#0b1120] border-t border-slate-700 rounded-t-2xl shadow-[0_-5px_50px_rgba(0,0,0,0.9)] z-50">
