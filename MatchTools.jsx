@@ -4,7 +4,7 @@ import { elapsedMatch, formatDuration, SKINS } from './match-state.js';
 import { RingArt } from './RingArt.jsx';
 import { NeonOrbit, SummonSequence } from './SpellArt.jsx';
 
-function useDialogFocus(ref, onClose) {
+export function useDialogFocus(ref, onClose) {
     const closeRef=useRef(onClose);closeRef.current=onClose;
     useEffect(() => {
         const previous = document.activeElement, overflow = document.body.style.overflow;

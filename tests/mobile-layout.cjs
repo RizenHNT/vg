@@ -95,5 +95,6 @@ const demo = { language:'zh', energy:5, units:{front_center:{grade:3,basePower:1
         const shortEnergy=await shortPage.locator('.energy-section').boundingBox();assert.ok(shortEnergy.y+shortEnergy.height<=642,'EN fits a short 320x640 viewport');
         const shortMatch=await shortPage.getByTestId('match-panel').boundingBox();assert.ok(shortMatch.y>=shortEnergy.y+shortEnergy.height&&shortMatch.y-shortEnergy.y-shortEnergy.height<=16,'short viewport continues into the useful match panel');
         await shortPage.screenshot({path:'layout-qa/320-short-closed.png',fullPage:true});await shortPage.close();
+        await require('./arena-browser.cjs')(browser,'http://127.0.0.1:4173');
     } finally { await browser?.close();server.kill(); }
 })().catch(error=>{console.error(error);process.exitCode=1});

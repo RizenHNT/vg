@@ -4,6 +4,12 @@ A mobile-friendly Cardfight!! Vanguard tabletop counter, with Chinese, Japanese 
 
 ## Use
 
+- Tap **+** on an empty rear-guard circle to call by grade. Tap a unit's power for the full editor. Turn start, Ride and Guard are on the field, and **Turn** opens the additional controls.
+- The five triggers stay below the attack columns. Choose power first and critical second. The front-row shortcut skips empty circles and interceptors. Use the header arrows or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z for up to 40 in-page play changes. The two choices on a critical trigger undo together. A new edit discards redo. A reload, preset change or match reset clears this temporary history. The saved match and separate last-game restore are independent.
+- Tap a column total to show power and critical across the table. **Flip view** rotates the numbers. The latest attack keeps its boosters when the units rest and reflects subsequent drive bonuses. The readout makes no changes to the field.
+- The guard calculator shares the attack input with the G area. It shows the extra shield needed against the current attack and hypothetical +10k and +20k increases, in 5k increments. These scenarios make no prediction about cards. Intercepts and hand shield already committed count toward defense. An empty attack field gives no estimate.
+- **Keep screen on** is optional on supporting devices, only for the open page. Check the quick guide below the controls for gestures and shortcuts.
+
 - Open Settings to **Install app**, share the link, or read the platform's installation steps. iPhone/iPad users can use Safari → Share → Add to Home Screen; Android/desktop users can use the browser's install menu.
 - Open online once and wait for **Ready offline** in Settings. The six-slot counter then works offline, including reopening and saving a game. Browsers and installed home-screen apps may keep separate records; continue a game from the same entry point.
 - An available update appears above the field. **Update & keep my save** applies it when you choose; an ongoing game is never reloaded automatically. The production save key is retained.
@@ -34,7 +40,7 @@ Production CSS is generated locally using Tailwind, without the runtime Tailwind
 
 The build creates `sw.js` from `pwa/sw-template.js`, with a content-derived cache version and a complete app shell. It caches only the calculator's entry page and local assets. Updates wait for the user's action; the preceding shell is retained for already-open tabs. No game data is sent to a server. Install icons are original vector artwork in `public/icons/app.svg`.
 
-Browser checks run with Playwright: `node tests/mobile-layout.cjs`, `node tests/match-browser.cjs` and `node tests/pwa-browser.cjs`. They cover layout, special grades, reset safety, complete offline undo, timer, effects, skins, locale rendering, installability, sharing and applying an update without losing the save. For a local Edge check, set `VG_BROWSER_CHANNEL=msedge`. The GitHub workflow installs its own Chromium test runtime.
+Browser checks run with Playwright. The mobile layout suite also exercises the new field controls at widths from 320 to 1440 pixels, rotated readouts, grouped undo, guard estimates, and a simulated screen wake lock. Run `node tests/mobile-layout.cjs`, `node tests/match-browser.cjs` `node tests/ring-browser.cjs`, `node tests/spell-browser.cjs` and `node tests/pwa-browser.cjs`. They cover layout, special grades, reset safety, complete offline undo, timer, effects, skins, locale rendering, installability, sharing and applying an update without losing the save. For a local Edge check, set `VG_BROWSER_CHANNEL=msedge`. The GitHub workflow installs its own Chromium test runtime.
 
 ## Rule references
 
