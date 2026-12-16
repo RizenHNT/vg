@@ -112,12 +112,14 @@
 
 /* Summon: charge a tilted floor seal, open its rings, lift the pillar, scatter shards. */
 .summon-sequence.combat-effect{position:absolute;inset:-25%;z-index:auto;overflow:visible;--fx-color:var(--spell-ink,#55d8ff);--fx-core:var(--spell-hot,#d8faff)}
+.battle-spells .summon-disc{mask-image:radial-gradient(circle,transparent 33%,#000 45%)}
+.battle-spells .summon-sequence .summon-beam{mask-image:linear-gradient(transparent,#000 26%,transparent 72%,#000 94%)}
 .summon-sequence.fx-over{--fx-color:#ce6cff;--fx-core:#e7d1ff}.summon-sequence.fx-attack{--fx-color:#ff7d9b;--fx-core:#ffe1e6}.summon-sequence.fx-retire{--fx-color:#9d8dff}
-.summon-atmosphere{position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(ellipse,#7ee8ff00 25%,color-mix(in srgb,var(--fx-color) 28%,transparent) 45%,transparent 70%);animation:seal-atmosphere 1.55s ease-out both}
+.summon-atmosphere{position:absolute;inset:-18%;border-radius:50%;background:radial-gradient(ellipse,#7ee8ff00 25%,color-mix(in srgb,var(--fx-color) 14%,transparent) 45%,transparent 70%);animation:seal-atmosphere 1.55s ease-out both}
 .summon-floor{position:absolute;inset:4%;perspective:380px;transform:rotateX(40deg);transform-origin:center 65%;animation:seal-open 1.55s cubic-bezier(.18,.7,.2,1) both}
-.summon-disc{position:absolute;inset:0;color:var(--fx-core);filter:drop-shadow(0 0 2px var(--fx-color)) drop-shadow(0 0 7px var(--fx-color));animation:seal-spin 1.55s ease-out both}
+.summon-disc{position:absolute;inset:0;color:var(--fx-core);filter:drop-shadow(0 0 2px var(--fx-color));animation:seal-spin 1.55s ease-out both}
 .summon-disc-inner{inset:15%;color:var(--fx-color);animation-name:seal-spin-back}
-.summon-beam{position:absolute;left:25%;right:25%;bottom:20%;height:135%;transform-origin:center bottom;clip-path:polygon(25% 0,75% 0,100% 100%,0 100%);background:linear-gradient(0deg,color-mix(in srgb,var(--fx-core) 65%,transparent),color-mix(in srgb,var(--fx-color) 16%,transparent) 65%,transparent);filter:blur(2px);animation:seal-pillar 1.55s ease-out both}
+.summon-beam{position:absolute;left:25%;right:25%;bottom:20%;height:135%;transform-origin:center bottom;clip-path:polygon(25% 0,75% 0,100% 100%,0 100%);background:linear-gradient(0deg,color-mix(in srgb,var(--fx-core) 35%,transparent),color-mix(in srgb,var(--fx-color) 10%,transparent) 65%,transparent);filter:blur(2px);animation:seal-pillar 1.55s ease-out both}
 .summon-beam-thin{left:48%;right:48%;filter:none;clip-path:none;background:linear-gradient(0deg,var(--fx-core),transparent 95%);animation-delay:.06s}
 .summon-impact{position:absolute;inset:16%;border-radius:50%;border:2px solid var(--fx-core);box-shadow:0 0 8px var(--fx-color),inset 0 0 8px var(--fx-color);animation:seal-impact 1.4s ease-out both}
 .summon-shard{position:absolute;left:50%;top:60%;width:3px;height:12px;clip-path:polygon(50% 0,100% 70%,50% 100%,0 70%);background:var(--fx-core);filter:drop-shadow(0 0 4px var(--fx-color));animation:seal-shard 1.3s ease-out both;animation-delay:var(--spark-delay)}

@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { X, Minus, Plus } from 'lucide-react';
 
 // Shortcuts set card presets; the stepper deliberately changes only grade.
-export default function GradePicker({ slot, unit, anchor, t, onSelect, onStep, onClose }) {
+export default function GradePicker({ slot, unit, anchor, t, preset, vacant, onSelect, onStep, onClose }) {
     const [zeroOptions, setZeroOptions] = useState(false);
     const [position, setPosition] = useState({ left:8, top:8, width:Math.min(304, window.innerWidth - 16) });
     const dialogRef = useRef(null), hold = useRef(null), suppressClick = useRef(false);
@@ -46,7 +46,8 @@ export default function GradePicker({ slot, unit, anchor, t, onSelect, onStep, o
             <output aria-live="polite" data-testid="grade-current">{unit.grade}</output>
             <button type="button" data-testid="grade-up" aria-label={t.grade_up} disabled={unit.grade >= 99} onClick={() => onStep(slot, 1)}><Plus size={15}/></button>
         </div><button type="button" aria-label={t.close} onClick={onClose}><X size={16}/></button></div>
-        <div className="grade-options">{[0, 1, 2, 3, 4, 10, 11].map(grade => <button type="button" key={grade} data-grade={grade} aria-pressed={unit.grade === grade}
+        <div className="grade-options">{[0, 1, 2, 3, 4, 10, 11].map(grade => <button type="button" key={grade} data-grade={grade} aria-label={`G${grade} · ${t.printed_power} ${preset(slot,grade).toLocaleString()}`}
+            aria-pressed={!vacant && unit.grade === grade && unit.basePower === preset(slot,grade)}
             title={grade === 0 ? t.grade_zero_hint : undefined} aria-describedby={grade === 0 ? 'grade-zero-hint' : undefined}
             aria-expanded={grade === 0 ? zeroOptions : undefined} aria-controls={grade === 0 ? 'grade-zero-options' : undefined}
             onPointerDown={grade === 0 ? event => {
@@ -61,8 +62,14 @@ export default function GradePicker({ slot, unit, anchor, t, onSelect, onStep, o
             onLostPointerCapture={grade === 0 ? clearHold : undefined}
             onContextMenu={grade === 0 ? event => { event.preventDefault(); clearHold(); revealZero(); } : undefined}
             onKeyDown={grade === 0 ? event => { if (event.key === 'ArrowDown' || (event.shiftKey && event.key === 'F10')) { event.preventDefault(); clearHold(); revealZero(); } } : undefined}
-            onClick={event => { if (grade === 0 && suppressClick.current && event.detail !== 0) { suppressClick.current = false; return; } suppressClick.current = false; apply(grade); }}><b>{grade}</b></button>)}</div>
-        <p id="grade-zero-hint" className="grade-hint">{t.grade_zero_hint}</p>
+            onClick={event => { if (grade === 0 && suppressClick.current && event.detail !== 0) { suppressClick.current = false; return; } suppressClick.current = false; apply(grade); }}>
+                <b>{grade}</b><small>{preset(slot, grade) / 1000}k</small>
+            </button>)}</div>
+        <div className="grade-alternate">
+            <p id="grade-zero-hint" className="grade-hint">{t.grade_zero_hint}</p>
+            {!zeroOptions && [5000,6000].filter(power => power !== preset(slot,0)).map(power =>
+                <button type="button" key={power} data-alt-zero={power} onClick={()=>apply(0,power)}>G0 · {power/1000}k</button>)}
+        </div>
         {zeroOptions && <div id="grade-zero-options" className="grade-zero-options" data-testid="grade-zero-options"><span>{t.printed_power}</span>{[5000, 6000].map(power => <button type="button" key={power} data-zero-power={power} onClick={() => apply(0, power)}>{power.toLocaleString()}</button>)}</div>}
         <p className="grade-step-hint">{t.grade_step_hint}</p>
     </div>;

@@ -31,6 +31,16 @@ export function GuardForecast({ attack, defense, pg, t, compact = false }) {
     </div>;
 }
 
+// Same absolute attack values for the summary and full guard editor.
+// Includes 8k boost lines (8+8, 10+8, 13+8) and their +10k steps.
+const ATTACK_PRESETS = [8,10,13,16,18,21,23,26,28,31,33,36,38,41,43].map(k => k * 1000);
+export function AttackPresets({ attack, onSet, drawer=false }) {
+    return <div className={drawer ? 'guard-presets power-picks' : 'power-picks'}>
+        {ATTACK_PRESETS.map(power => <button type="button" key={power} data-attack={power}
+            aria-pressed={attack===power} onClick={()=>onSet(power)}>{power/1000}k</button>)}
+    </div>;
+}
+
 export function GuardPanel({ attack, defense, pg, t, onSet, onOpen, locked }) {
     return <section className="quick-guard" aria-label={t.quick} data-testid="quick-guard">
         <div className="arena-section-head">
@@ -44,10 +54,7 @@ export function GuardPanel({ attack, defense, pg, t, onSet, onOpen, locked }) {
                 onChange={e=>{const value=e.target.value.replace(/[, ]/g,''); if (/^\d*$/.test(value)) onSet(value==='' ? null : Number(value));}}/>
             <button type="button" onClick={()=>onSet(null)} aria-label={t.clear} disabled={attack==null}><X size={16}/></button>
         </div>
-        <div className="power-picks">
-            {[13000,18000,23000,28000,33000].map(value=><button key={value} type="button" aria-pressed={attack===value}
-                onClick={()=>onSet(value)}>{value/1000}k</button>)}
-        </div>
+        <AttackPresets attack={attack} onSet={onSet}/>
         <div className="forecast-base"><Shield size={14}/><span>{t.vanguard} + {t.shield_value}</span><b>{defense.toLocaleString()}</b></div>
         <GuardForecast attack={attack} defense={defense} pg={pg} t={t}/>
     </section>;

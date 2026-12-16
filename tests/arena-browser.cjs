@@ -33,9 +33,18 @@ module.exports = async function verifyArena(browser, base) {
         const emptyButton = await test('grade-front_left').boundingBox();
         const ring = await test('unit-front_left').locator('.unit-circle').boundingBox();
         assert.ok(Math.abs((emptyButton.x+emptyButton.width/2)-(ring.x+ring.width/2))<1,'Empty circle centered at '+width);
+        const v = await test('unit-front_center').locator('.unit-circle').boundingBox();
+        assert.ok(Math.abs((v.y+v.height/2)-(ring.y+ring.height/2))<1,'V and R circles align at '+width);
+        assert.ok(Math.abs((emptyButton.y+emptyButton.height/2)-(ring.y+ring.height/2))<1,'Call target follows the seal at '+width);
+        assert.ok(await test('total-front_left').isHidden() && await test('attack-front_left').isHidden(),'vacant columns omit inactive readouts');
         if ([320,390,1440,900].includes(width)) await page.screenshot({path:'layout-qa/arena-'+width+'.png',fullPage:true});
     }
     assert.ok(await test('undo').isDisabled());
+    assert.equal(await page.locator('.battle-board .seal-v').count(),1);
+    assert.equal(await page.locator('.battle-board .seal-r').count(),5);
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert.equal(await page.locator('.seal-v .seal-orbit').evaluate(el=>el.getAnimations().length),0);
+    await page.emulateMedia({reducedMotion:'no-preference'});
     await click('start-turn');
     await click('quick-ride');
     await click('quick-ride');
@@ -84,7 +93,16 @@ module.exports = async function verifyArena(browser, base) {
     assert.equal(await value('unit-front_left'),'0');
     assert.equal(await value('unit-front_center'),'23000');
     await click('undo');
-    await page.locator('.power-picks button').nth(2).click();
+    const picks = page.locator('.quick-guard .power-picks');
+    await picks.locator('[data-attack="21000"]').click();
+    assert.equal(await test('need-0').textContent(),'10,000');
+    await click('open-guard');
+    assert.deepEqual(await page.locator('.guard-drawer .power-picks button').allTextContents(),await picks.locator('button').allTextContents());
+    await page.locator('.guard-drawer [data-attack="31000"]').click();
+    assert.equal(await test('drawer-need-0').textContent(),'20,000');
+    await click('unit-close');
+    assert.equal(await page.locator('#incoming-power').inputValue(),'31000');
+    await picks.locator('[data-attack="23000"]').click();
     const needs = ()=>page.locator('.forecast-values output').allTextContents();
     assert.deepEqual(await needs(),['15,000','25,000','35,000']);
     await click('open-guard');
