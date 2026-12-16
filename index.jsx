@@ -5,12 +5,12 @@ import './ring-design.css';
 import './summon-art.css';
 import './arena.css';
 import { ArenaArt } from './ArenaArt.jsx';
-import { AttackReadout, Crest, GuardPanel, GuardForecast, Guide, TableTools } from './Arena.jsx';
+import { AttackReadout, Crest, GuardPanel, GuardForecast, AttackPresets, Guide, TableTools } from './Arena.jsx';
 import { ARENA_COPY } from './arena-copy.js';
 import { createPlayHistory, shieldNeeded } from './arena-state.js';
 import { BattleSpells } from './SpellArt.jsx';
 import GradePicker from './GradePicker.jsx';
-import { FieldRing } from './RingArt.jsx';
+import { FieldRing, RearMark, RingArt } from './RingArt.jsx';
 import { AppearanceControls, MatchPanel, MatchResetDialog, RizenSecret } from './MatchTools.jsx';
 import { MATCH_COPY } from './match-copy.js';
 import { SKINS, freshMatch, normalizeMatch, addMatchEvent, pauseMatch, toggleMatchTimer } from './match-state.js';
@@ -51,7 +51,7 @@ const INITIAL_UNIT = {
 const OT_BUFF_VALUE = 100000000;
 
 // Editable shortcuts for this calculator, not universal printed card powers.
-const DEFAULT_GRADE_PRESETS = [6000, 8000, 10000, 13000, 28000];
+const DEFAULT_GRADE_PRESETS = [6000, 8000, 10000, 13000, 13000];
 const REAR_GRADE_ZERO_POWER = 5000;
 // Editable card shortcuts; retain explicit printed shield values in old saves.
 const GRADE_SHIELD_PRESETS = [5000, 5000, 5000];
@@ -62,31 +62,27 @@ const gradeShield = grade => GRADE_SHIELD_PRESETS[grade] ?? 0;
 const LEGACY_GRADE_PRESETS = [5000, 8000, 10000, 13000];
 let GRADE_PRESETS = [...DEFAULT_GRADE_PRESETS];
 
-// Function: Automatically detect current GRADE from basePower
-// Returns the highest index i such that GRADE_PRESETS[i] <= basePower.
-// If basePower is lower than the first preset, returns 0.
-const detectGradeFromPower = (basePower) => {
-    if (!basePower || GRADE_PRESETS.length === 0) return 0;
-    let idx = 0;
-    for (let i = 0; i < GRADE_PRESETS.length; i++) {
-        if (basePower >= GRADE_PRESETS[i]) idx = i;
-        else break;
+// A printed grade is independent of its power. A stride adds the heart separately.
+function printedPreset(slot, grade) {
+    if (grade === 0 && slot !== 'front_center') return REAR_GRADE_ZERO_POWER;
+    return SPECIAL_UNIT_PRESETS.find(p => p.grade === grade)?.power ?? GRADE_PRESETS[grade] ?? DEFAULT_GRADE_PRESETS[grade];
+}
+
+function restorePresets(saved, version) {
+    if (!Array.isArray(saved) || !saved.length ||
+        (version !== 2 && [LEGACY_GRADE_PRESETS, [6000, 8000, 10000, 13000, 28000]].some(old =>
+            old.length === saved.length && old.every((n, i) => saved[i] === n)))) {
+        return [...DEFAULT_GRADE_PRESETS];
     }
-    return idx;
-};
+    // Never rewrite a player's units, heart or a customized table on upgrade.
+    const result = [...DEFAULT_GRADE_PRESETS];
+    saved.slice(0,32).forEach((n, i) => { result[i] = Math.max(0, finite(n, result[i] ?? 0)); });
+    return result;
+}
 
 const BASE_PRESETS = [
-    { val: 5000, label: '5k' },
-    { val: 6000, label: '6k' },
-    { val: 8000, label: '8k' },
-    { val: 10000, label: '10k' },
-    { val: 13000, label: '13k' },
-    { val: 15000, label: '15k' },
-    { val: 18000, label: '18k' },
-    { val: 23000, label: '23k' },
-    { val: 26000, label: '26k' },
-    { val: 28000, label: '28k' },
-];
+    5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 18, 21, 23, 26, 28
+].map(k => ({val:k * 1000, label:k + 'k'}));
 
 // 调整：移除了 OT 按钮，并新增了 -10k 和 -15k 按钮以完成 3x2 的网格
 const POS_NEG_BUFF_BUTTONS = [
@@ -623,7 +619,7 @@ const PLAYMAT_COPY = {
     en: { stride: 'Stride', turn_end: 'Turn end', free_support: 'Free boost', back_intercept: 'Rear intercept', custom_grade: 'Custom grade', buff_short: 'Mod', pg_button: 'Perfect guard', pg_off: 'Cancel PG', shield_value: 'Shield', intercepting: 'In guard circle', settle_guard: 'Resolve', cancel_guard: 'Cancel', guard_circle: 'Guard circle', guarded_power: 'Total defense', guard_need: 'Shield needed', guard_success: 'Guard successful', guard_failed: 'More shield needed', stand: 'Stand', unit_status: 'Abilities', invalid_intercept: 'This unit cannot intercept now', fixed_vanguard: 'The Vanguard cannot swap positions', moving: 'Moving', move_done: 'Swapped', opponent_atk: 'Opponent power', manual_shield: 'Shield from hand', rear_attack: 'Rear attack' },
     ja: { stride: '超越', turn_end: 'ターン終了', free_support: '自由ブースト', back_intercept: '後列インターセプト', custom_grade: '任意のグレード', buff_short: '修', pg_button: '完全ガード', pg_off: '完全ガード解除', shield_value: 'シールド', intercepting: 'ガードに参加', settle_guard: 'バトル終了', cancel_guard: '取消', guard_circle: 'ガーディアンサークル', guarded_power: '防御合計', guard_need: '追加シールド', guard_success: 'ガード成功', guard_failed: 'シールド不足', stand: 'スタンド', unit_status: '能力', invalid_intercept: 'このユニットはインターセプトできません', fixed_vanguard: 'ヴァンガードは移動できません', moving: '移動中', move_done: '移動しました', opponent_atk: '相手のパワー', manual_shield: '手札のシールド', rear_attack: '後列アタック' },
 };
-const ATTACK_PRESETS = [13000, 18000, 21000, 23000, 28000, 31000, 33000, 36000, 41000];
+
 const DIE_PIPS = [[4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
 const DIE_ROTATIONS = ['rotateX(0deg)', 'rotateX(-90deg)', 'rotateY(-90deg)', 'rotateY(90deg)', 'rotateX(90deg)', 'rotateY(180deg)'];
 const diePose = value => `rotateX(-18deg) rotateY(22deg) ${DIE_ROTATIONS[value - 1]}`;
@@ -717,6 +713,7 @@ export default function App() {
 
     const t = { ...(TRANSLATIONS[language] || TRANSLATIONS.zh), ...(INTERFACE_COPY[language] || INTERFACE_COPY.zh), ...(PLAYMAT_COPY[language] || PLAYMAT_COPY.zh), ...UNIT_VALUE_COPY[language], ...MATCH_COPY[language], ...ARENA_COPY[language] };
 
+    const isVacant = unit => !unit.isVanguard && !unit.basePower && !unit.powerBuff && !unit.grade;
     const getUnitPower = (unit) => (unit?.basePower || 0) + (unit?.powerBuff || 0);
     useEffect(() => {
         const resize = () => setWideScreen(window.innerWidth >= 1040);
@@ -729,7 +726,6 @@ export default function App() {
         return () => clearTimeout(timer);
     }, [triggerFlash]);
 
-    // 计算单位的 G 级别将由 detectGradeFromPower 决定（基于可编辑的 GRADE_PRESETS）
 
     // --- Local Storage Persistence ---
 
@@ -741,9 +737,7 @@ export default function App() {
                 const loadedState = JSON.parse(persistedState);
 
                 const restored = normalizeState(loadedState);
-                const savedPresets = loadedState?.gradePresets;
-                const usesLegacyDefaults = JSON.stringify(savedPresets) === JSON.stringify(LEGACY_GRADE_PRESETS);
-                GRADE_PRESETS = Array.isArray(savedPresets) && savedPresets.length && !usesLegacyDefaults ? savedPresets.slice(0, 32).map(v => Math.max(0, finite(v))) : [...DEFAULT_GRADE_PRESETS];
+                GRADE_PRESETS = restorePresets(loadedState?.gradePresets, loadedState?.gradePresetVersion);
                 stateRef.current = restored;
                 setGameState(restored);
                 if (restored.pendingTrigger || restored.guardSlots.length) setShowGuard(true);
@@ -771,7 +765,7 @@ export default function App() {
         const nextLanguage = updateLanguage && TRANSLATIONS[newData.language] ? newData.language : language;
         if (updateLanguage) setLanguage(nextLanguage);
         try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...nextState, language: nextLanguage, gradePresets: GRADE_PRESETS }));
+            localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...nextState, language: nextLanguage, gradePresets: GRADE_PRESETS, gradePresetVersion: 2 }));
             setStorageWarning(false);
         } catch (e) {
             setStorageWarning(true);
@@ -1025,13 +1019,14 @@ export default function App() {
         if (v.grade >= 4 || v.isStriding) return;
         const nextGrade = v.grade + 1;
         const stride = v.grade >= 3;
+        const power = stride ? v.basePower + 15000 : printedPreset('front_center', nextGrade);
         const heart = stride ? { grade: v.grade, basePower: v.basePower, shield: v.shield, hasBoost: v.hasBoost, hasDoubleStrike: v.hasDoubleStrike, hasTripleStrike: v.hasTripleStrike } : null;
         updateState({ units: { ...current.units, front_center: {
-            ...v, grade: nextGrade, basePower: stride ? v.basePower + 15000 : (GRADE_PRESETS[nextGrade] ?? DEFAULT_GRADE_PRESETS[nextGrade]),
+            ...v, grade: nextGrade, basePower: power,
             hasBoost: nextGrade <= 1, hasDoubleStrike: nextGrade === 3, hasTripleStrike: nextGrade === 4,
             shield: gradeShield(nextGrade),
             isStriding: stride, heart,
-        } } },false,{kind:'ride',slot:'front_center',value:stride ? v.basePower+15000 : GRADE_PRESETS[nextGrade]});
+        } } },false,{kind:'ride',slot:'front_center',value:power});
         fireEffect('ride',['front_center']);
     };
 
@@ -1212,7 +1207,7 @@ export default function App() {
         const nextGrade = Math.min(99, Math.max(0, Math.trunc(finite(grade))));
         const isVanguard = slot === 'front_center';
         const special=SPECIAL_UNIT_PRESETS.find(preset=>preset.grade===nextGrade);
-        const power = baseOverride ?? special?.power ?? (nextGrade === 0 && !isVanguard ? REAR_GRADE_ZERO_POWER : GRADE_PRESETS[nextGrade]);
+        const power = baseOverride ?? printedPreset(slot, nextGrade);
         modifyUnit(slot, { grade: nextGrade, shield: gradeShield(nextGrade), hasBoost: nextGrade <= 1, hasIntercept: !isVanguard && nextGrade === 2, hasDoubleStrike:isVanguard && (nextGrade===3 || !!special), hasTripleStrike:isVanguard && nextGrade===4,
             ...(power !== undefined ? { basePower: power, isStriding: false, heart: null } : {}) },{kind:isVanguard?'ride':'call',slot,value:power ?? stateRef.current.units[slot].basePower});
     };
@@ -1336,7 +1331,7 @@ export default function App() {
         const unit = gameState.units[id];
         const isVanguardSlot = id === 'front_center';
         const power = getUnitPower(unit);
-        const empty = !isVanguardSlot && unit.basePower === 0 && unit.powerBuff === 0 && !unit.grade;
+        const empty = isVacant(unit);
         const reserved = gameState.guardSlots.includes(id);
         const supportable = !isVanguardSlot && unit.hasBoost && (id.startsWith('back') || gameState.isMultiSupportMode);
         const selected = selectedSlot === id;
@@ -1367,7 +1362,7 @@ export default function App() {
             onTouchStart={e => { if (e.target.closest('button,input') || e.touches.length !== 1) return; const point = e.touches[0]; startHold(id, point.clientX, point.clientY); }}
             onContextMenu={e => e.preventDefault()}
             className={'unit-slot relative rounded-lg border-2 select-none ' + border + ' ' + tone + (unit.otActive ? ' rainbow-glow' : '') + (reserved ? ' unit-reserved' : '') + (triggerFlash && id.startsWith('front') && isTriggerTarget(id, gameState) ? ' trigger-flash' : '')}>
-            <FieldRing skin={gameState.skin} vanguard={isVanguardSlot}/>
+            <FieldRing skin={gameState.skin} vanguard={isVanguardSlot} over={unit.otActive}/>
             <div className="slot-topline">
                 <div className="slot-abilities">
                     {(unit.hasIntercept || (id.startsWith('back') && gameState.allowBackIntercept && power !== 0)) && <span title={t.intercept}><OfficialSymbol kind="intercept" /></span>}
@@ -1377,12 +1372,12 @@ export default function App() {
                 </div>
                 <button type="button" data-grade-toggle data-testid={'grade-' + id} aria-label={label + ' ' + (empty ? t.call : t.edit_grade)}
                     className="slot-grade" onClick={e => openGrade(e, id)}>
-                    {empty ? <><Plus size={25} strokeWidth={1.7}/><span>{t.call}</span></> : unit.grade}
+                    {empty ? <><RearMark/><Plus size={17} strokeWidth={2}/><span className="sr-only">{t.call}</span></> : unit.grade}
                 </button>
             </div>
             {showInterceptShield && <button type="button" data-shield-toggle data-testid={'shield-' + id} aria-label={label + ' ' + t.shield_value + ' ' + formatNumber(getUnitShield(unit))} className="slot-shield" onClick={e => openShield(e, id)}><Shield size={11} /><span>{formatNumber(getUnitShield(unit))}</span></button>}
             <PowerNumber value={power} maxSize={power.toString().length > 8 ? 22 : wideScreen ? 40 : 34} resetKey={id} className={'unit-power font-mono ' + numberTone} />
-            <div className="slot-critical">{isVanguardSlot && !unit.isRested && unit.crit === 1 && <span className="v-label" aria-hidden="true">VANGUARD</span>}{unit.isRested && <span className="unit-rest-label" aria-hidden="true">{t.rest}</span>}{unit.crit !== 1 && <><OfficialSymbol kind="critical" /><span>{unit.crit}</span></>}{reserved && <OfficialSymbol kind="intercept" />}</div>
+            <div className="slot-critical">{unit.isRested && <span className="unit-rest-label" aria-hidden="true">{t.rest}</span>}{unit.crit !== 1 && <><OfficialSymbol kind="critical" /><span>{unit.crit}</span></>}{reserved && <OfficialSymbol kind="intercept" />}</div>
             <div className={'slot-actions' + (id.startsWith('back') && power > 0 ? ' slot-rear-actions' : '')}>
                 {id.startsWith('back') && power > 0 && <button type="button" aria-label={t.rear_attack} aria-pressed={unit.isBackRowAttack} disabled={reserved} className={'slot-symbol-button ' + (unit.isBackRowAttack ? 'is-attacking' : '')} onClick={e => { e.stopPropagation(); modifyUnit(id, { isBackRowAttack: !unit.isBackRowAttack, isSupporting: false }); }}><Sword size={15} /></button>}
                 <button type="button" aria-label={t.rest} disabled={empty || unit.isRested || reserved} onClick={e => { e.stopPropagation(); restUnit(id); }}><OfficialSymbol kind="rest" /></button>
@@ -1419,7 +1414,7 @@ export default function App() {
         <div role="group" tabIndex={0} aria-label={t.guard_circle + ' ' + formatNumber(currentGuard)} data-testid="guard-circle" data-guard-drop data-value={currentGuard}
             className="guard-circle" onClick={openGuard}
             onKeyDown={e => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openGuard(); } }}>
-            <span aria-hidden="true" className="unit-circle circle-guard" />
+            <span aria-hidden="true" className="unit-circle circle-guard"><RingArt skin={gameState.skin} vanguard={false} guard/></span>
             <span className="guard-emblem" aria-hidden="true">G</span>
             <PowerNumber value={currentGuard} maxSize={30} className="guard-number" />
         </div>
@@ -1438,7 +1433,7 @@ export default function App() {
             <div className="guard-status" aria-live="polite" data-testid="guard-status" data-safe={additionalShield === 0 || gameState.resources.sentinelActive}>
                 {gameState.resources.sentinelActive ? t.pgActive : additionalShield == null ? t.shieldHint : additionalShield===0 ? t.guard_success : <>{t.guard_need}<b>{formatNumber(additionalShield)}</b></>}
             </div>
-            <section className="guard-input-section"><label htmlFor="opponent-power">{t.opponent_atk}</label><input id="opponent-power" type="number" min="0" inputMode="numeric" value={opponentAttackPower ?? ''} placeholder={t.opponent_atk} onChange={e => setOpponentAttackPower(e.target.value === '' ? null : Math.max(0, finite(e.target.value)))} /><div className="guard-presets">{ATTACK_PRESETS.map(power => <button type="button" key={power} aria-pressed={opponentAttackPower === power} onClick={() => setOpponentAttackPower(power)}>{power / 1000}k</button>)}</div></section>
+            <section className="guard-input-section"><label htmlFor="opponent-power">{t.opponent_atk}</label><input id="opponent-power" type="number" min="0" inputMode="numeric" value={opponentAttackPower ?? ''} placeholder={t.opponent_atk} onChange={e => setOpponentAttackPower(e.target.value === '' ? null : Math.max(0, finite(e.target.value)))} /><AttackPresets drawer attack={opponentAttackPower} onSet={setOpponentAttackPower}/></section>
             {opponentAttackPower != null && <GuardForecast compact t={t} attack={opponentAttackPower} defense={vanguardPower+currentGuard} pg={gameState.resources.sentinelActive}/>}
             <section className="guard-input-section"><label htmlFor="manual-shield">{t.manual_shield}</label><input id="manual-shield" type="number" min="0" inputMode="numeric" value={gameState.resources.shield} onChange={e => updateState({ resources: { ...stateRef.current.resources, shield: Math.max(0, finite(e.target.value)) } })} /><div className="guard-presets">{SHIELD_ACTIONS.map(action => <button type="button" key={action.val} onClick={() => updateState({ resources: { ...stateRef.current.resources, shield: Math.max(0, stateRef.current.resources.shield + action.val) } })}>{action['label_' + language]}</button>)}</div></section>
             {gameState.guardSlots.length > 0 && <div className="guard-added-shield"><OfficialSymbol kind="intercept" /><span>{t.intercept} {gameState.guardSlots.length}</span><b>{formatNumber(interceptShield)}</b></div>}
@@ -1448,6 +1443,9 @@ export default function App() {
 
     const getAttackDetails = (frontId, backId, attackerId) => {
         const attacker = gameState.units[attackerId];
+        if (isVacant(attacker)) {
+            return { power: 0, supported: false, boosters: [] };
+        }
         const otherId = attackerId === frontId ? backId : frontId;
         const supports = gameState.isMultiSupportMode
             ? gameState.supportSlots.filter(id => id !== attackerId && isFreeSupportTarget(id, gameState)).map(id => [id, gameState.units[id]])
@@ -1468,7 +1466,7 @@ export default function App() {
         const crit = previous && !resolving ? previous.crit : attacker.crit;
         const label = slotLabels[attackerId];
         const canShow = !!previous || (getUnitPower(attacker)>0 && !gameState.guardSlots.includes(attackerId));
-        return <button type="button" className="column-total" data-testid={`total-${attackerId}`} data-value={power} data-rested={attacker.isRested}
+        return <button type="button" className="column-total" data-blank={isVacant(attacker)} data-testid={`total-${attackerId}`} data-value={power} data-rested={attacker.isRested}
             aria-label={label + ' ' + t.show + ' ' + formatNumber(power)} disabled={!canShow || locked}
             onClick={() => setStrike({ label, power, crit, last:!!previous })}>
             <div className="column-total-label">{previous ? t.last : supported ? t.boostTotal : t.total}{canShow && <Maximize2 size={11}/>}</div>
@@ -1552,17 +1550,17 @@ export default function App() {
                                 <div key={idx} className="flex flex-col items-center gap-1">
                                     <div className="text-[9px] text-slate-400 font-bold">G{idx}</div>
                                     <input
-                                        type="number"
+                                        type="number" min="0" inputMode="numeric" aria-label={t.grade_presets + ' G' + idx}
                                         value={preset}
                                         onChange={(e) => {
-                                            const val = parseInt(e.target.value);
+                                            const val = Math.max(0, parseInt(e.target.value, 10));
                                             if (!isNaN(val)) {
                                                 const newPresets = [...GRADE_PRESETS];
                                                 newPresets[idx] = val;
                                                 // Update global state
                                                 const newUnits = cloneUnits(stateRef.current.units);
                                                 Object.entries(newUnits).forEach(([slot, unit]) => {
-                                                    if (unit.grade === idx && unit.basePower === GRADE_PRESETS[idx] && (idx > 0 || slot === 'front_center')) newUnits[slot] = { ...unit, basePower: val };
+                                                    if (!unit.isStriding && unit.grade === idx && unit.basePower === GRADE_PRESETS[idx] && (idx > 0 || slot === 'front_center')) newUnits[slot] = { ...unit, basePower: val };
                                                 });
                                                 GRADE_PRESETS.splice(0, GRADE_PRESETS.length, ...newPresets);
                                                 updateState({ units:newUnits, gradePresets: newPresets });
@@ -1686,7 +1684,7 @@ export default function App() {
                 </div>
             )}
             {selectedSlot === 'guard' && renderGuardDrawer()}
-            {gradeEditor && <GradePicker key={gradeEditor.slot} slot={gradeEditor.slot} unit={gameState.units[gradeEditor.slot]} anchor={gradeEditor.anchor} t={t} onSelect={setUnitGrade} onStep={stepUnitGrade} onClose={() => setGradeEditor(null)} />}
+            {gradeEditor && <GradePicker key={gradeEditor.slot} slot={gradeEditor.slot} unit={gameState.units[gradeEditor.slot]} anchor={gradeEditor.anchor} t={t} preset={printedPreset} vacant={isVacant(gameState.units[gradeEditor.slot])} onSelect={setUnitGrade} onStep={stepUnitGrade} onClose={() => setGradeEditor(null)} />}
             {shieldEditor && <ShieldPicker key={shieldEditor.slot} slot={shieldEditor.slot} unit={gameState.units[shieldEditor.slot]} anchor={shieldEditor.anchor} t={t} onSelect={(slot, shield) => modifyUnit(slot, { shield })} onClose={() => setShieldEditor(null)} />}
             {matchDialog && <MatchResetDialog key={matchDialog} mode={matchDialog} t={t} onClose={()=>setMatchDialog(null)} onConfirm={confirmMatchAction}/>}
             {secretOpen && <RizenSecret t={t} onClose={()=>setSecretOpen(false)}/>}

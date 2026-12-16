@@ -26,7 +26,8 @@ const seed = {language:'zh',skin:'circuit',energy:5,units:{front_center:{grade:3
         await page.evaluate(({key,seed})=>localStorage.setItem(key,JSON.stringify(seed)),{key,seed});
         await page.reload(); await page.getByTestId('match-panel').waitFor(); await page.evaluate(()=>document.fonts.ready);
         await page.getByTestId('grade-front_left').click();
-        assert.deepEqual(await page.locator('.grade-options button').allTextContents(),['0','1','2','3','4','10','11']);
+        assert.deepEqual(await page.locator('.grade-options button b').allTextContents(),['0','1','2','3','4','10','11']);
+        assert.deepEqual(await page.locator('.grade-options button small').allTextContents(),['5k','8k','10k','13k','13k','13k','18k']);
         assert.equal(await page.getByTestId('grade-zero-options').count(),0);
         const before=(await state()).units.front_left;
         for(let i=0;i<9;i++)await page.getByTestId('grade-up').click();
@@ -58,6 +59,7 @@ const seed = {language:'zh',skin:'circuit',energy:5,units:{front_center:{grade:3
         // A hold interrupted by a drag cannot turn into an accidental default selection.
         await page.getByTestId('grade-front_left').click(); const box=await page.locator('[data-grade="0"]').boundingBox();
         await page.mouse.move(box.x+10,box.y+10);await page.mouse.down();await page.mouse.move(box.x+25,box.y+10);await pause(520);await page.mouse.up();
+        assert.deepEqual(await page.locator('.grade-options button small').allTextContents(),['5k','8k','10k','13k','13k','13k','18k']);
         assert.equal(await page.getByTestId('grade-zero-options').count(),0);assert.equal(await page.getByTestId('grade-picker').count(),1);await page.keyboard.press('Escape');
         await page.getByTestId('grade-front_center').click();await page.locator('[data-grade="3"]').click();
         const renderedSkins=[];

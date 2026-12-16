@@ -4,7 +4,7 @@ A mobile-friendly Cardfight!! Vanguard tabletop counter, with Chinese, Japanese 
 
 ## Use
 
-- Tap **+** on an empty rear-guard circle to call by grade. Tap a unit's power for the full editor. Turn start, Ride and Guard are on the field, and **Turn** opens the additional controls.
+- Tap **R +** on an empty rear-guard circle to call by grade. Tap a unit's power for the full editor. Turn start, Ride and Guard are on the field, and **Turn** opens the additional controls.
 - The five triggers stay below the attack columns. Choose power first and critical second. The front-row shortcut skips empty circles and interceptors. Use the header arrows or Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z for up to 40 in-page play changes. The two choices on a critical trigger undo together. A new edit discards redo. A reload, preset change or match reset clears this temporary history. The saved match and separate last-game restore are independent.
 - Tap a column total to show power and critical across the table. **Flip view** rotates the numbers. The latest attack keeps its boosters when the units rest and reflects subsequent drive bonuses. The readout makes no changes to the field.
 - The guard calculator shares the attack input with the G area. It shows the extra shield needed against the current attack and hypothetical +10k and +20k increases, in 5k increments. These scenarios make no prediction about cards. Intercepts and hand shield already committed count toward defense. An empty attack field gives no estimate.
@@ -18,7 +18,7 @@ A mobile-friendly Cardfight!! Vanguard tabletop counter, with Chinese, Japanese 
 - Tap the grade badge for grade/power/shield shortcuts. G0/G1/G2 start at 5k shield as an editable shortcut; G2 enables Intercept automatically. Set values to match the actual card. Explicit shields from existing saves are retained.
 - An Intercept unit displays shield along the side of its circle. Tap it for common base shields and custom input. Other grades show the badge after Intercept is enabled; the existing back-row override is retained. Intercept contributes base shield plus shield modifier, clamped to zero.
 - **Turn Start** stands units and clears temporary power/shield modifiers, critical, attack history and the guard pool. It does not Ride or charge energy.
-- **Ride next** explicitly advances the Vanguard to the next configured grade/power preset. Use the energy controls at the actual Energy Generator timing; skip the first charge when required by its card text.
+- **Ride next** advances the Vanguard through G3. Direct grade choices preview their printed-power shortcuts. Defaults for G0 through G4 are 6k (5k on R), 8k, 10k, 13k and 13k. The grade picker has an alternate G0 shortcut, and the settings panel lets you change the defaults. **Stride** at G3 adds 15k to the current heart's base, then restores the heart at turn end. Existing units and custom preset tables are preserved when the old factory defaults migrate. Use the energy controls at the actual Energy Generator timing; skip the first charge when required by its card text.
 - **OT** toggles an additional 100,000,000 on the selected unit and preserves other modifiers. Apply card-specific additional effects manually.
 - The compact field is followed by a match panel with damage/soul shortcuts, a manual timer and recent actions. **Turn Start** advances its turn counter. Timer state and actions stay on this browser.
 - **End & reset** opens a confirmation dialog. Nothing clears until you check the confirmation and submit. **Restore last game** restores the complete previous game after a reload or while offline, including Intercept reservations, attack history and elapsed time. It asks before replacing a new game. Language, skin, grade presets and counter names survive a reset.
@@ -44,6 +44,7 @@ Browser checks run with Playwright. The mobile layout suite also exercises the n
 
 ## Rule references
 
+- [Sunrise Egg](https://cf-vanguard.com/cardlist/?cardno=D-SD01%2F004), [Bastion Prime](https://cf-vanguard.com/cardlist/?cardno=D-BT04%2FSP10) and [Chronodragon Nextage](https://cf-vanguard.com/cardlist/?cardno=D-SS03%2F017) illustrate the starter, ordinary G4 and Stride shortcuts.
 - [Griphogila official card](https://en.cf-vanguard.com/cardlist/?cardno=BCS2023%2FVGS04) — printed grade 10, power 13000 and Twin Drive.
 - [Griphogila Vartex official card](https://cf-vanguard.com/cardlist/?cardno=D-BT13%2F016&expansion=254&view=text) — printed grade 11, power 18000 and Twin Drive.
 
