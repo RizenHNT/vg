@@ -13,6 +13,8 @@ On a fresh field, tap **0** on the Vanguard and choose **3**. Tap **＋** direct
 
 [实卡示例 · 使い方 · Walkthrough](https://github.com/RizenHNT/vg/issues/12)　·　[卡店桌牌 · 卓上カード · Print for locals (A4 PDF)](https://raw.githubusercontent.com/RizenHNT/vg/vg-table-cards/VG-table.pdf)
 
+[**护盾速查 · シールド早見表 · Shield guide**](https://github.com/RizenHNT/vg/tree/vg-table-cards/guard)　·　[A4 PDF · 9 cards per sheet](https://raw.githubusercontent.com/RizenHNT/vg/vg-table-cards/guard/VG-Shield.pdf)
+
 ## Local build
 
 A mobile-friendly Cardfight!! Vanguard tabletop counter, with Chinese, Japanese and English interfaces. It tracks six unit slots, power modifiers, critical, rest/stand state, energy, shield, soul, damage and remaining triggers. Data stays in your browser; this is a manual counter, not a rules engine.
