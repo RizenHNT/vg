@@ -1,4 +1,19 @@
 # VG Counter
+**[中文试玩](https://vg-fight-table.rizen-mastun-8434.chatgpt.site/?lang=zh&via=github) · [日本語で試す](https://vg-fight-table.rizen-mastun-8434.chatgpt.site/?lang=ja&via=github) · [Open in English](https://vg-fight-table.rizen-mastun-8434.chatgpt.site/?lang=en&via=github)**
+
+Free, unofficial power counter for **Cardfight!! Vanguard** at the table or over webcam. No sign-up or install.
+
+[![An 8,000 boost brings the Vanguard to 21,000. Both players can see the column total.](https://vg-fight-table.rizen-mastun-8434.chatgpt.site/promo/en.jpg)](https://vg-fight-table.rizen-mastun-8434.chatgpt.site/?via=github)
+
+On a fresh field, tap **0** on the Vanguard and choose **3**. Tap **＋** directly below it and choose **1**. The middle column now shows **21,000**.
+
+- **中文**　点右上角双人图标，选「创建房间」。对手扫二维码或打开邀请链接，点「加入」就能看到双方数值。
+- **日本語**　右上の二人のアイコンから「ルームを作成」。相手がQRコードか招待リンクを開き、「参加」をタップすると、お互いの盤面を確認できます。
+- **English**　Tap the two-player icon and choose **Create room**. Your opponent scans the QR code or opens the invite link and taps **Join**. Both phones show both fields.
+
+[实卡示例 · 使い方 · Walkthrough](https://github.com/RizenHNT/vg/issues/12)　·　[卡店桌牌 · 卓上カード · Print for locals (A4 PDF)](https://raw.githubusercontent.com/RizenHNT/vg/vg-table-cards/VG-table.pdf)
+
+## Local build
 
 A mobile-friendly Cardfight!! Vanguard tabletop counter, with Chinese, Japanese and English interfaces. It tracks six unit slots, power modifiers, critical, rest/stand state, energy, shield, soul, damage and remaining triggers. Data stays in your browser; this is a manual counter, not a rules engine.
 
