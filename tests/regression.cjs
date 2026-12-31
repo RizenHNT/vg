@@ -67,15 +67,43 @@ async function boot(save, measuredFit = false) {
     assert.ok(numeral.getBoundingClientRect().width <= 68, 'fitted numeral ' + JSON.stringify({font:numeral.style.fontSize,width:numeral.getBoundingClientRect().width,paddingLeft:x.dom.window.getComputedStyle(numeral.parentElement).paddingLeft,paddingRight:x.dom.window.getComputedStyle(numeral.parentElement).paddingRight}));
     x.done();
 
-    // Quick grades show no duplicate power labels; the stepper preserves card values.
+    // Correct the old default shortcut without changing a unit already in play.
+    for (const [table, expected] of [[[6000,8000,10000,13000,28000],13000],[[6000,8000,10000,13000,15000],15000]]) {
+        x = await boot({gradePresets:table, units:{front_center:{grade:4,basePower:28000}}});
+        assert.equal(x.test('unit-front_center').dataset.value,'28000');
+        await x.click('grade-front_left');
+        assert.equal(x.d.querySelector('[data-grade="4"] small').textContent,expected/1000+'k');
+        x.d.querySelector('[data-grade="4"]').click(); await wait();
+        assert.equal(x.state().units.front_left.basePower,expected);
+        assert.equal(x.state().units.front_center.basePower,28000);
+        await x.click('grade-front_center');
+        x.d.querySelector('[data-alt-zero="5000"]').click(); await wait();
+        assert.equal(x.state().units.front_center.basePower,5000);
+        x.done();
+    }
+    x = await boot({gradePresets:[6000,8000,10000,13000,28000],gradePresetVersion:2});
+    await x.click('grade-front_right');
+    x.d.querySelector('[data-grade="4"]').click(); await wait();
+    assert.equal(x.state().units.front_right.basePower,28000,'explicitly saved custom shortcut survives a reload');
+    x.done();
+
+    x = await boot();
+    await x.click('grade-back_left'); x.d.querySelector('[data-grade="1"]').click(); await wait();
+    assert.equal(x.state().units.back_left.isSupporting,true);
+    assert.equal(x.test('total-front_left').dataset.value,'0','a booster alone cannot attack from an empty front circle');
+    await x.click('grade-front_left'); x.d.querySelector('[data-grade="3"]').click(); await wait();
+    assert.equal(x.test('total-front_left').dataset.value,'21000','the same booster counts when a front unit arrives');
+    x.done();
+
+    // Quick grades preview their power. Stepping preserves card values.
     x = await boot({ units: { front_center: { grade: 3, basePower: 13000, powerBuff: 10000 }, front_left: { grade: 2, basePower: 11000 }, back_left:{grade:4,basePower:9000,hasBoost:true,isSupporting:false,shield:5000} } });
     x.test('grade-front_center').focus(); await x.click('grade-front_center');
     assert.ok(x.test('grade-picker')); assert.ok(!x.d.querySelector('.unit-drawer'));
     assert.equal(x.test('grade-front_center').textContent, '3');
-    assert.deepEqual([...x.d.querySelectorAll('.grade-options button')].map(b=>b.textContent),['0','1','2','3','4','10','11']);
+    assert.deepEqual([...x.d.querySelectorAll('.grade-options button b')].map(b=>b.textContent),['0','1','2','3','4','10','11']);
     assert.ok(!x.test('grade-zero-options'));
     x.d.querySelector('[data-grade="4"]').click(); await wait();
-    assert.equal(x.state().units.front_center.grade, 4); assert.equal(x.state().units.front_center.basePower, 28000); assert.equal(x.state().units.front_center.powerBuff, 10000);
+    assert.equal(x.state().units.front_center.grade, 4); assert.equal(x.state().units.front_center.basePower, 13000); assert.equal(x.state().units.front_center.isStriding, false); assert.equal(x.state().units.front_center.powerBuff, 10000);
     assert.equal(x.d.activeElement, x.test('grade-front_center'));
     await x.click('grade-front_left');
     const preserved=x.state().units.front_left;
@@ -325,7 +353,7 @@ async function boot(save, measuredFit = false) {
 
     // R G0 defaults to 5k; alternate G0 power is hidden behind long press / keyboard.
     x = await boot({units:{front_left:{grade:0,basePower:0}}});
-    for (const [grade,power] of [[1,8000],[2,10000],[3,13000],[4,28000],[0,5000]]) {
+    for (const [grade,power] of [[1,8000],[2,10000],[3,13000],[4,13000],[0,5000]]) {
         await x.click('grade-front_left'); x.d.querySelector('[data-grade="'+grade+'"]').click(); await wait();
         assert.equal(x.state().units.front_left.basePower,power); assert.equal(x.state().units.front_left.hasIntercept,grade===2);
         assert.equal(x.state().units.front_left.hasBoost,grade<=1); assert.equal(x.state().units.front_left.hasDoubleStrike,false);

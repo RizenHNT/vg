@@ -222,11 +222,9 @@
 @media(max-width:360px){.slot-abilities .official-symbol{width:17px;height:17px}.slot-topline{padding-left:2px;padding-right:2px}.turn-open .slot-grade{width:19px;font-size:16px}.turn-open .slot-abilities{gap:0}.turn-open .slot-symbol-button{width:20px}.turn-open .slot-abilities .official-symbol{width:16px;height:16px}.turn-open .guard-circle-row{column-gap:0}}
 
 /* A cell frame exists only during an explicit object-selection operation. */
-.unit-slot[data-selection=true]{border-color:#60a5fa!important;background:#0f172a44!important}
-.unit-slot[data-trigger-stage=critical]{border-color:#facc15!important}
-.unit-slot[data-support-selected=true]{border-color:#4ade80!important;background:#14532d33!important}
-.unit-slot[data-support-target=true] .unit-circle{opacity:.8;filter:drop-shadow(0 0 4px #60a5fa)}
-.unit-slot[data-support-selected=true] .unit-circle{opacity:1;filter:drop-shadow(0 0 5px #4ade80)}
+.unit-slot[data-selection=true]{--target:#78dfff}
+.unit-slot[data-trigger-stage=critical]{--target:#ffda64}
+.unit-slot[data-support-selected=true]{--target:#7bffc1}
 .slot-actions{background:transparent;border:0;border-radius:0}.slot-actions button{border-right:0}
 .column-total{display:grid;grid-template-rows:minmax(14px,auto) minmax(28px,auto);align-items:center;justify-items:center;gap:2px;height:auto;min-height:48px;padding:2px;border:0;background:transparent;box-shadow:none;border-radius:0}
 .column-total-label{color:#94a3b8;font-size:11px;line-height:14px;text-align:center;overflow-wrap:anywhere}
